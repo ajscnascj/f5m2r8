@@ -30,6 +30,7 @@
         <label>اسم المستخدم<input id="gate-name" name="username" autocomplete="username" required minlength="1" maxlength="40"></label>
         <label>كلمة السر<input id="gate-password" name="password" type="password" autocomplete="current-password" required minlength="4" maxlength="128"></label>
         <button id="gate-submit" type="submit" class="primary">دخول</button>
+        <button id="gate-cancel" type="button" class="quiet" style="width:100%;margin-top:6px">متابعة بدون حساب</button>
         <p id="gate-message" class="gate-msg" role="status"></p>
       </form>
     </div>
@@ -44,6 +45,7 @@
       </a>
       <div class="top-actions">
         <span id="account-user" class="user-chip" hidden></span>
+        <button id="account-signin" class="tb-btn tb-accent" type="button">تسجيل الدخول</button>
         <button id="admin-open" class="tb-btn tb-accent" type="button" hidden>إدارة الحسابات</button>
         <button id="shortcuts-open" class="tb-btn" type="button" data-shortcut="?" aria-label="اختصارات الكيبورد">اختصارات ⌨</button>
         <button id="guide-open" class="tb-btn" type="button" aria-label="دليل الاستخدام السريع">دليل سريع</button>

@@ -47,7 +47,9 @@
     if(s.version!==3)n.mode='training';
     return n;
   }
-  let state=fresh();
+  let state;
+  if(window.FAHREN_GUEST_MODE){state=fresh();}
+  else{try{const current=window.FAHREN_INITIAL_STATE||JSON.parse(localStorage.getItem(STORAGE)||'null');state=current?.version===3?migrate(current):fresh();}catch{state=fresh();}}
   let query='',kind='all',treeQuery='',reviewing=!!state.lastPosition?.reviewing,reviewTopics=false,focusId=state.lastPosition?.focusId||null,page=Number.isInteger(state.lastPosition?.page)?state.lastPosition.page:0,comparison=null,comparisonAnswers=false;
   let toastTimer,storageWarning=false,lastSavedJson='',examTimerId=null;
   const shuffleSeed=Math.floor(Math.random()*1e9);
@@ -69,7 +71,17 @@
   for(const q of Q)if(peekRec(q)?.lastDisplayHidden)retrying.add(q.id);
   lastSavedJson=JSON.stringify(compactState(state));
   function toast(msg){$('#toast').textContent=msg;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3300);}
-  function save(){}
+  function save(){
+    if(window.FAHREN_GUEST_MODE)return;
+    try{
+      const compacted=compactState(state);
+      const serialized=JSON.stringify(compacted);
+      if(serialized===lastSavedJson)return;
+      lastSavedJson=serialized;
+      localStorage.setItem(STORAGE,serialized);
+      window.FAHREN_ACCOUNT?.save(compacted);
+    }catch{if(!storageWarning){storageWarning=true;toast('الحفظ التلقائي مش متاح. احفظ نسخة من تقدمك بالزر.');}}
+  }
   const hasUnsure=q=>Object.values(peekRec(q)?.confidences||{}).some(v=>v&&v!=='sure');
   const wrongCount=q=>(peekRec(q)?.attempts||[]).filter(a=>a.correct===false).length;
   const isMastered=q=>!!latest(q)?.correct&&!hasUnsure(q)&&(peekRec(q)?.streak||0)>=2;
