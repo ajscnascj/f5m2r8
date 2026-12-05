@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+  <meta name="referrer" content="no-referrer">
+  <title>على مهلك V5 — كل أسئلة رخصة القيادة</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="boot.js" defer></script>
+  <script src="data.js" defer></script>
+  <script src="content-status.js" defer></script>
+  <script src="visual-options.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <section id="auth-gate" class="auth-gate" aria-label="تسجيل الدخول" hidden>
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-icon" aria-hidden="true">م</span>
+        <div>
+          <div class="auth-title-row"><strong>على مهلك</strong><span class="ver-badge">V5</span></div>
+          <small>مساحة مذاكرة خاصة</small>
+        </div>
+      </div>
+      <h1>تسجيل الدخول</h1>
+      <p class="auth-sub">الدخول متاح فقط للحسابات المسجّلة.</p>
+      <form id="gate-form">
+        <label>اسم المستخدم<input id="gate-name" name="username" autocomplete="username" required minlength="1" maxlength="40"></label>
+        <label>كلمة السر<input id="gate-password" name="password" type="password" autocomplete="current-password" required minlength="4" maxlength="128"></label>
+        <button id="gate-submit" type="submit" class="primary">دخول</button>
+        <p id="gate-message" class="gate-msg" role="status"></p>
+      </form>
+    </div>
+  </section>
+
+  <div id="app-root">
+    <a class="skip" href="#questions">انتقل للأسئلة</a>
+    <header class="topbar">
+      <a class="brand" href="#">
+        <span class="brand-icon" aria-hidden="true">م</span>
+        <span>على مهلك <span class="ver-badge">V5</span><small>مذاكرة رخصة القيادة</small></span>
+      </a>
+      <div class="top-actions">
+        <span id="account-user" class="user-chip" hidden></span>
+        <button id="admin-open" class="tb-btn tb-accent" type="button" hidden>إدارة الحسابات</button>
+        <button id="shortcuts-open" class="tb-btn" type="button" data-shortcut="?" aria-label="اختصارات الكيبورد">اختصارات ⌨</button>
+        <button id="guide-open" class="tb-btn" type="button" aria-label="دليل الاستخدام السريع">دليل سريع</button>
+        <button id="theme" class="tb-btn" type="button" data-shortcut="D" aria-label="تغيير المظهر">الداكن</button>
+        <button id="account-signout" class="tb-btn tb-danger" type="button" hidden>خروج</button>
+      </div>
+    </header>
+    <div class="account-bar"><span id="account-status" role="status"></span><button id="account-retry" hidden>حفظ التقدم الآن</button></div>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="eyebrow">أقسام المذاكرة</div>
+        <button id="browse-all" class="all-departments">كل الأقسام</button>
+        <nav id="sidebar-topics" aria-label="الأقسام المختارة"></nav>
+        <p class="history-legend"><span aria-hidden="true"></span>البرتقالي الخفيف: سؤال غلطت فيه قبل كده، حتى لو حلّيته صح بعدين.</p>
+        <div class="side-note">سؤال وراء سؤال.<br>افهم الفرق، وخُد وقتك.</div>
+      </aside>
+      <main>
+        <section class="hero">
+          <div class="eyebrow">مساحة هادئة للفهم والتجربة</div>
+          <h1>افهم الموقف.<br><span>والإجابة هتيجي معاه.</span></h1>
+          <p>كل الأقسام في مكان واحد. اختار اللي عايز تذاكره، حلّ براحتك، وارجع للأسئلة اللي محتاجة تثبيت.</p>
+          <p id="catalog-summary" class="catalog-summary"></p>
+          <div class="stats" id="stats" aria-live="polite"></div>
+          <div class="progress-wrap" id="overall-progress" aria-label="نسبة التقدم الكلية"></div>
+          <details id="data-notes" class="data-notes"><summary>حالة الأسئلة والشرح</summary><p id="data-coverage"></p><p id="teaching-coverage"></p></details>
+        </section>
+        <section class="controls" aria-label="إعدادات المذاكرة">
+          <div class="control-row">
+            <div class="segmented" role="group" aria-label="وضع المذاكرة"><button data-mode="training" data-shortcut="T">تدريب</button><button data-mode="exam" data-shortcut="T">اختبار</button></div>
+            <button id="sim-exam" type="button" class="sim-btn">محاكاة 30 سؤال</button>
+            <div class="segmented view-switch" role="group" aria-label="طريقة العرض"><button type="button" data-view="focus" data-shortcut="F">سؤال سؤال</button><button type="button" data-view="list" data-shortcut="F">قائمة</button></div>
+            <button id="review" class="review-btn" data-shortcut="W">راجع يا موكوس <span id="review-count">0</span></button>
+            <label class="check" data-shortcut="L"><input type="checkbox" id="highlights">تلوين الكلمات</label>
+            <button id="mobile-filters-toggle" type="button" class="quiet mobile-only-btn" aria-expanded="false">فلاتر وإعدادات إضافية</button>
+          </div>
+          <div id="extra-controls" class="extra-controls">
+          <div id="training-settings" class="control-row soft-row">
+            <label>الإجابات افتراضيًا <select id="answer-default"><option value="solve">مخفية — أحل بنفسي</option><option value="all">ظاهرة لكل الأسئلة</option><option value="selected">ظاهرة للأسئلة المحددة</option></select></label>
+            <label class="check"><input type="checkbox" id="shuffle-q">خلط الأسئلة</label>
+            <label class="check"><input type="checkbox" id="shuffle-o">خلط الاختيارات</label>
+            <span id="selected-count" class="muted"></span>
+            <button id="export" class="quiet">حفظ نسخة من تقدمي</button>
+            <button id="import" class="quiet">استيراد تقدمي</button><input id="progress-file" type="file" accept="application/json,.json" hidden>
+          </div>
+          <div class="control-row filter-row">
+            <label class="search-label" data-shortcut="/"><span class="sr-only">بحث في الأسئلة</span><input id="search" type="search" placeholder="ابحث بكلمة أو رقم السؤال… (اضغط /)"></label>
+            <label><span class="sr-only">نوع السؤال</span><select id="kind"><option value="all">كل الأنواع</option><option value="video">فيديو</option><option value="plain">بدون فيديو</option><option value="images">اختيارات صور</option><option value="numeric">إجابة رقمية</option></select></label>
+            <details id="catalog-picker" class="catalog-picker"><summary data-shortcut="Q">كل الأقسام <span id="catalog-selection-count"></span></summary><div class="picker-panel"><div class="picker-head"><strong>اختار اللي عايز تذاكره</strong><button id="close-picker" class="quiet" type="button">إغلاق</button></div><input id="tree-search" type="search" placeholder="دوّر في العناوين أو أرقام الأسئلة…" aria-label="بحث في شجرة الأسئلة"><div class="picker-all"><label><input id="tree-all" type="checkbox">تحديد كل المشروع</label><button id="clear-selection" class="quiet">إلغاء التحديد</button><button id="sample-selection" class="quiet">عينة الشرح</button></div><div id="tree" aria-label="شجرة الأقسام والأسئلة"></div><div class="picker-footer"><p id="tree-status"></p><div class="picker-actions"><button id="apply-selection" class="primary">اعرض المحدد</button><button id="review-selection">ضيف المحدد لـ«راجع يا موكوس»</button></div><small id="coverage-note"></small></div></div></details>
+          </div>
+          <div class="control-row browse-row">
+            <label>القسم <select id="department"><option value="">كل الأقسام</option></select></label>
+            <label>القسم الفرعي <select id="subdepartment"><option value="">كل الأقسام الفرعية</option></select></label>
+            <label>اعرض <select id="availability-filter"><option value="">كل الأسئلة</option><option value="unanswered">لم أجاوبه بعد</option><option value="unsure">معلّم «مش متأكد؟»</option><option value="hard">أسئلة صعبة (غلطت فيها مرتين+)</option><option value="ready">جاهز للحل</option><option value="review">محتاج مراجعة المصدر</option><option value="teaching">فيه شرح خاص</option><option value="wrong">غلطت فيه قبل كده</option></select></label>
+            <button id="clear-filters" class="quiet" data-shortcut="X">امسح الفلاتر</button>
+          </div>
+          </div>
+          <p id="mode-note" class="mode-note"></p>
+        </section>
+        <section id="review-panel" class="review-panel" hidden></section>
+        <section id="comparison" class="comparison" aria-label="مقارنة سؤالين" hidden></section>
+        <div class="list-heading"><h2 id="list-title">الأسئلة حسب ترتيب الموقع</h2><span id="shown-count"></span></div>
+        <div class="color-legend" aria-label="دليل الألوان">
+          <span><i class="lg lg-ok"></i>صح واخترته</span>
+          <span><i class="lg lg-missed"></i>صح وفاتك</span>
+          <span><i class="lg lg-wrong"></i>غلط واخترته</span>
+          <span><i class="lg lg-unsure"></i>مش متأكد؟</span>
+        </div>
+        <div id="questions"></div>
+        <div id="focus-nav" class="focus-nav" hidden><button id="next" class="primary" data-shortcut="←">التالي</button><bdi id="focus-count"></bdi><button id="previous" data-shortcut="→">السابق</button></div>
+        <div id="page-nav" class="focus-nav" hidden><button id="next-page" class="primary" data-shortcut="←">الصفحة التالية</button><span id="page-count"></span><button id="previous-page" data-shortcut="→">الصفحة السابقة</button></div>
+        <section id="exam-footer" class="exam-footer" hidden><p id="exam-progress"></p><span id="exam-timer" class="exam-timer" hidden></span><button id="finish-exam" class="primary">إنهاء الاختبار وإظهار النتيجة</button><button id="new-exam">اختبار جديد</button><div id="exam-result" aria-live="polite"></div></section>
+        <footer class="footer"><p>وضع تدريب مفتوح بدون حساب وبدون حفظ أو تتبّع للتقدّم.</p><p>الاختبار تدريب على اختيارك من الأسئلة، مش محاكاة لنظام نقاط الامتحان الرسمي.</p><button id="reset" class="quiet" hidden>مسح التقدم</button></footer>
+      </main>
+    </div>
+    <dialog id="image-dialog"><div class="zoom-toolbar"><button id="close-image" data-shortcut="Esc / Z" autofocus>إغلاق الصورة</button><button id="zoom-out" data-shortcut="-" aria-label="تصغير الصورة">−</button><label class="zoom-range-label"><span class="sr-only">درجة التكبير</span><input id="zoom-range" type="range" min="100" max="400" step="25" value="100"></label><output id="zoom-value">100%</output><button id="zoom-in" data-shortcut="+" aria-label="تكبير الصورة">+</button><button id="zoom-fit" data-shortcut="0">الحجم المناسب</button></div><div id="zoom-stage" class="zoom-stage"><div id="zoom-content"></div></div><p id="zoom-caption">كبّر بالشريط، واسحب الصورة عشان تتحرك جواها.</p></dialog>
+    <dialog id="onboarding-dialog" class="onboarding-dialog" aria-labelledby="ob-title">
+      <div class="ob-head">
+        <span id="ob-step-badge" class="ob-badge">1 / 3</span>
+        <button id="ob-skip" class="quiet" type="button">تخطي</button>
+      </div>
+      <h2 id="ob-title">أهلًا بيك في مساحتك للمذاكرة</h2>
+      <div class="ob-dots" aria-hidden="true"><span class="ob-dot active" data-ob-dot="0"></span><span class="ob-dot" data-ob-dot="1"></span><span class="ob-dot" data-ob-dot="2"></span></div>
+      <div id="ob-body">
+        <section class="ob-step" data-ob-step="0">
+          <h3>1 · حسابك والمزامنة التلقائية</h3>
+          <p>كل سؤال تحله أو تعلّم عليه بيتحفظ تلقائيًا بدون أي زرار حفظ، وتقدر تكمل من نفس السؤال على اللاب أو الموبايل.</p>
+          <div id="ob-account-box" class="ob-card"></div>
+        </section>
+        <section class="ob-step" data-ob-step="1" hidden>
+          <h3>2 · ظبّط أسلوب مذاكرتك</h3>
+          <p>اختار الشكل اللي يريح عينك وتركيزك (تقدر تبدّل بينهم في أي وقت من فوق الأسئلة):</p>
+          <div class="ob-group">
+            <span class="ob-label">طريقة العرض</span>
+            <div class="ob-choices">
+              <button type="button" class="ob-choice" data-ob-focus="true"><strong>سؤال سؤال</strong><small>موصى به للتركيز + اختصارات الكيبورد</small></button>
+              <button type="button" class="ob-choice" data-ob-focus="false"><strong>قائمة 20 سؤال</strong><small>عرض الأسئلة تحت بعض في صفحات</small></button>
+            </div>
+          </div>
+          <div class="ob-group">
+            <span class="ob-label">المظهر</span>
+            <div class="ob-choices">
+              <button type="button" class="ob-choice" data-ob-theme="light"><strong>فاتح</strong><small>واضح في الإضاءة النهارية</small></button>
+              <button type="button" class="ob-choice" data-ob-theme="dark"><strong>داكن</strong><small>مريح للعين بالليل</small></button>
+            </div>
+          </div>
+        </section>
+        <section class="ob-step" data-ob-step="2" hidden>
+          <h3>3 · 3 أدوات هتوفّر عليك وقتك</h3>
+          <div class="ob-tips">
+            <div class="ob-tip"><strong>مش متأكد؟</strong><p>اضغط على زرار <b>«مش متأكد؟»</b> جنب أي اختيار (سواء اخترته أو لا) — هينوّر بالأصفر ويدخل السؤال تلقائيًا في المراجعة.</p></div>
+            <div class="ob-tip"><strong>راجع يا موكوس</strong><p>بيجمعلك غلطاتك واللي شاكك فيه بجدولة ذكية (1، 3، 7، 14، 30 يوم) لحد ما تتقنه.</p></div>
+            <div class="ob-tip"><strong>تكملة تلقائية + اختصارات</strong><p>بترجع لنفس سؤالك من أي جهاز، وفي وضع «سؤال سؤال» على اللاب: الأسهم <b>← →</b> للتنقل، و<b>1–3</b> للاختيار، و<b>Enter</b> للتصحيح.</p></div>
+          </div>
+        </section>
+      </div>
+      <div class="ob-foot">
+        <button id="ob-prev" type="button" class="quiet" hidden>السابق</button>
+        <div class="ob-foot-end">
+          <button id="ob-next" type="button" class="primary">التالي</button>
+          <button id="ob-done" type="button" class="primary" hidden>ابدأ المذاكرة الآن ←</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="admin-dialog" class="admin-dialog" aria-labelledby="admin-title">
+      <div class="admin-head">
+        <h2 id="admin-title">إدارة الحسابات</h2>
+        <button id="admin-close" type="button" class="quiet">إغلاق</button>
+      </div>
+      <form id="admin-add-form" class="admin-add-form">
+        <input id="admin-new-user" name="username" placeholder="اسم المستخدم الجديد" required minlength="1" maxlength="40">
+        <input id="admin-new-pass" name="password" type="password" placeholder="كلمة السر (4+ حروف)" required minlength="4" maxlength="128">
+        <button type="submit" class="primary">+ إضافة حساب</button>
+      </form>
+      <p id="admin-msg" class="gate-msg" role="status"></p>
+      <div id="admin-users-list" class="admin-users-list"></div>
+    </dialog>
+    <dialog id="shortcuts-dialog" class="shortcuts-dialog" aria-labelledby="sc-title">
+      <div class="sc-head">
+        <h2 id="sc-title">اختصارات الكيبورد</h2>
+        <button id="shortcuts-close" type="button" class="quiet" data-shortcut="Esc">إغلاق</button>
+      </div>
+      <p class="sc-note">كل الاختصارات بتشتغل سواء الكيبورد عربي أو إنجليزي. لو واقف على أي زرار بالماوس، هيظهر اختصاره فورًا.</p>
+      <div class="sc-grid">
+        <div class="sc-sec">
+          <h3>التنقل والقفز</h3>
+          <div class="sc-row"><span>السؤال التالي (أو تخطي)</span><kbd>←</kbd> <kbd>N</kbd> <kbd>Shift + Enter</kbd></div>
+          <div class="sc-row"><span>السؤال السابق</span><kbd>→</kbd> <kbd>P</kbd></div>
+          <div class="sc-row"><span>التنقل بين الكروت / الأسئلة</span><kbd>J</kbd> / <kbd>K</kbd></div>
+          <div class="sc-row"><span>أول / آخر سؤال</span><kbd>Home</kbd> / <kbd>End</kbd></div>
+          <div class="sc-row"><span>السؤال التالي بدون إجابة</span><kbd>]</kbd></div>
+          <div class="sc-row"><span>السؤال التالي للمراجعة</span><kbd>[</kbd></div>
+          <div class="sc-row"><span>تحقق من إجابتي ← ثم التالي</span><kbd>Enter</kbd></div>
+        </div>
+        <div class="sc-sec">
+          <h3>الإجابة والمراجعة</h3>
+          <div class="sc-row"><span>اختيار / إلغاء اختيار الإجابة</span><kbd>1</kbd> – <kbd>9</kbd></div>
+          <div class="sc-row"><span>«مش متأكد؟» لاختيار محدد</span><kbd>Shift + 1..9</kbd></div>
+          <div class="sc-row"><span>«مش متأكد؟» سريع</span><kbd>U</kbd></div>
+          <div class="sc-row"><span>التركيز في خانة الرقم</span><kbd>I</kbd></div>
+          <div class="sc-row"><span>مسح اختياراتك قبل التصحيح</span><kbd>Backspace</kbd></div>
+          <div class="sc-row"><span>كتابة ملاحظة شخصية</span><kbd>O</kbd></div>
+          <div class="sc-row"><span>تلميح / محتاج زقة</span><kbd>H</kbd> / <kbd>G</kbd></div>
+          <div class="sc-row"><span>كشف أو إخفاء الإجابة</span><kbd>A</kbd></div>
+          <div class="sc-row"><span>إضافة / إزالة «راجع يا موكوس»</span><kbd>M</kbd></div>
+          <div class="sc-row"><span>لقطة المصدر / سؤال شبيه</span><kbd>S</kbd> / <kbd>C</kbd></div>
+          <div class="sc-row"><span>أجرّب تاني</span><kbd>R</kbd></div>
+        </div>
+        <div class="sc-sec">
+          <h3>الفيديو والصور والواجهة</h3>
+          <div class="sc-row"><span>تشغيل / إيقاف الفيديو</span><kbd>Space</kbd></div>
+          <div class="sc-row"><span>إعادة الفيديو من الأول</span><kbd>V</kbd></div>
+          <div class="sc-row"><span>سرعة الفيديو (1x / 0.75x / 0.5x)</span><kbd>B</kbd></div>
+          <div class="sc-row"><span>ترجيع / تقديم الفيديو 2 ثانية</span><kbd>,</kbd> / <kbd>.</kbd></div>
+          <div class="sc-row"><span>تكبير / إغلاق الصورة</span><kbd>Z</kbd></div>
+          <div class="sc-row"><span>تكبير / تصغير / مناسب</span><kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd></div>
+          <div class="sc-row"><span>سؤال سؤال / قائمة</span><kbd>F</kbd></div>
+          <div class="sc-row"><span>فتح / إغلاق «راجع يا موكوس»</span><kbd>W</kbd></div>
+          <div class="sc-row"><span>تبديل تدريب / اختبار</span><kbd>T</kbd></div>
+          <div class="sc-row"><span>تلوين الكلمات / شجرة الأقسام</span><kbd>L</kbd> / <kbd>Q</kbd></div>
+          <div class="sc-row"><span>مسح الفلاتر / المظهر</span><kbd>X</kbd> / <kbd>D</kbd></div>
+          <div class="sc-row"><span>بحث / هذه القائمة / إغلاق</span><kbd>/</kbd> <kbd>?</kbd> <kbd>Esc</kbd></div>
+        </div>
+      </div>
+    </dialog>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
