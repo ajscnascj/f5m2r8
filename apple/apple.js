@@ -622,6 +622,7 @@
       <h2 class="ap-q-title">${mark(q, q.text || q.neutral_title)}</h2>
       ${nativeSourceMarker(q)}
       ${sourceRepairNote(q)}
+      ${!exam() && (q.learning?.key || q.learning?.hint) ? `<div class="ap-support-row">${q.learning?.key ? '<button type="button" class="ap-nudge-btn" data-action="nudge">محتاج زقة</button>' : ''}${q.learning?.hint ? '<button type="button" class="ap-secondary-btn" data-action="hint">تاخد فكرة الأول</button>' : ''}</div>` : ''}
       ${allow && q.learning?.key && (u.hint === 3 || feedback(q)) ? `<div class="ap-key-inset"><strong>${hasTeaching(q) ? 'المغزى: ' : 'تذكير: '}</strong>${mark(q, q.learning.key)}</div>` : ''}
       ${!exam() && u.hint > 0 && u.hint < 3 ? `<div class="ap-key-inset"><strong>${u.hint === 1 ? 'خد بالك من دي: ' : 'طرف الخيط: '}</strong>${esc(u.hint === 1 ? q.learning.hint : q.learning.recall || q.learning.hint)} <button type="button" class="ap-link-btn" data-action="hint">${u.hint === 1 ? 'زقّة كمان' : 'وريني المغزى'}</button></div>` : ''}
       <div class="ap-study-grid ${q.video ? 'with-video' : ''} ${vw >= 75 ? 'video-large' : ''}" style="--video-width:${vw}%;--video-max-width:${vw}%">
@@ -631,8 +632,6 @@
           ${renderOptions(q)}
           <div class="ap-actions">
             ${!q.gradeable ? '<span class="ap-pill is-warn">بيانات الحل غير مكتملة</span>' : exam() ? (state.exam.finished ? '' : `<button type="button" class="ap-primary-btn" data-action="exam-save">${d.saved ? 'تم التثبيت ✓' : 'تثبيت الإجابة'}</button>`) : a ? `<button type="button" class="ap-primary-btn" data-action="next-q">السؤال التالي ←</button><button type="button" class="ap-secondary-btn" data-action="retry">جرّب تاني</button>` : '<button type="button" class="ap-primary-btn" data-action="grade">تحقق من إجابتي</button>'}
-            ${!exam() && q.learning?.key ? '<button type="button" class="ap-nudge-btn" data-action="nudge">محتاج زقة</button>' : ''}
-            ${!exam() && q.learning?.hint ? '<button type="button" class="ap-secondary-btn" data-action="hint">تاخد فكرة الأول</button>' : ''}
             ${!exam() ? `<button type="button" class="ap-secondary-btn" data-action="reveal">${revealed(q) ? 'إخفاء الحل' : 'كشف الحل'}</button>` : ''}
           </div>
           ${unsureCount ? `<p class="ap-key-inset" style="margin-top:10px">معلّم «مش متأكد؟» على ${unsureCount} اختيار — السؤال ده هيفضل في المراجعة لحد ما تثبّته.</p>` : ''}

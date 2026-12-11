@@ -27,7 +27,7 @@
   --shadow-sheet: 0 24px 64px rgba(0, 0, 0, .18);
   --motion-fast: 140ms;
   --motion-std: 220ms;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Arabic", "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Tahoma, sans-serif;
+  --font-sans: "SF Arabic", "IBM Plex Sans Arabic", "SF Pro Display", "SF Pro Text", "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
 :root[data-accent="teal"] { --accent: #087e75; --accent-hover: #06675f; --accent-soft: rgba(8, 126, 117, .12); --accent-ink: #ffffff; }
@@ -94,7 +94,7 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 16px;
-  line-height: 1.65;
+  line-height: 1.7;
   direction: rtl;
   text-align: right;
   -webkit-font-smoothing: antialiased;
@@ -439,7 +439,7 @@ body.dark .icon-moon { display: none; }
   margin-bottom: 18px;
 }
 .ap-stage-context { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.ap-stage-context h1 { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -.015em; }
+.ap-stage-context h1 { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: 0; }
 .ap-stage-count { font-size: .82rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ap-stage-actions { display: flex; align-items: center; gap: 8px; position: relative; }
 
@@ -536,11 +536,23 @@ body.dark .icon-moon { display: none; }
 .ap-pill.is-good { background: var(--green-soft); color: var(--green); }
 
 .ap-q-title {
-  margin: 0 0 18px;
-  font-size: 1.28rem;
+  margin: 0 0 12px;
+  font-size: 1.3rem;
   font-weight: 700;
-  line-height: 1.55;
-  letter-spacing: -.01em;
+  line-height: 1.58;
+  letter-spacing: 0;
+}
+.ap-support-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.ap-support-row .ap-nudge-btn,
+.ap-support-row .ap-secondary-btn {
+  font-size: .8rem;
+  padding: 6px 13px;
 }
 .ap-sub-prompt { margin: 0 0 12px; font-size: .92rem; color: var(--ink-2); font-weight: 600; }
 
@@ -642,13 +654,15 @@ body.dark .icon-moon { display: none; }
 
 .ap-photo-stage {
   position: relative;
-  background: #0d0d10;
+  background: var(--surface-2);
+  padding: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: zoom-in;
   overflow: hidden;
 }
+body.dark .ap-photo-stage { background: #141418; }
 .ap-photo-stage img {
   display: block;
   width: 100%;
