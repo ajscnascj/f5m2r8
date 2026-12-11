@@ -634,7 +634,7 @@
             ${!q.gradeable ? '<span class="ap-pill is-warn">بيانات الحل غير مكتملة</span>' : exam() ? (state.exam.finished ? '' : `<button type="button" class="ap-primary-btn" data-action="exam-save">${d.saved ? 'تم التثبيت ✓' : 'تثبيت الإجابة'}</button>`) : a ? `<button type="button" class="ap-primary-btn" data-action="next-q">السؤال التالي ←</button><button type="button" class="ap-secondary-btn" data-action="retry">جرّب تاني</button>` : '<button type="button" class="ap-primary-btn" data-action="grade">تحقق من إجابتي</button>'}
             ${!exam() ? `<button type="button" class="ap-secondary-btn" data-action="reveal">${revealed(q) ? 'إخفاء الحل' : 'كشف الحل'}</button>` : ''}
           </div>
-          ${unsureCount ? `<p class="ap-key-inset" style="margin-top:10px">معلّم «مش متأكد؟» على ${unsureCount} اختيار — السؤال ده هيفضل في المراجعة لحد ما تثبّته.</p>` : ''}
+          ${unsureCount ? `<p class="ap-key-inset" style="margin-top:10px">معلّم «مش متأكد؟» على ${unsureCount} اختيار — السؤال ده هيفضل في «راجع يا موكوس» لحد ما تثبّته.</p>` : ''}
           ${feedbackHtml}
           ${a ? `<details class="ap-note-box"><summary>ملاحظة شخصية</summary><textarea class="confidence-note" placeholder="اكتب ملاحظتك هنا…">${esc(peekRec(q)?.note || '')}</textarea></details>` : ''}
         </div>
@@ -642,7 +642,7 @@
       ${allow ? `<div class="ap-tools-row">
         ${evSrc ? `<button type="button" class="ap-tool-chip ${u.evidence ? 'active' : ''}" data-action="evidence">${u.evidence ? 'إغلاق لقطة المصدر' : 'لقطة المصدر'}</button>` : ''}
         ${q.related?.length ? '<button type="button" class="ap-tool-chip" data-action="related">سؤال شبيه… إيه الفرق؟</button>' : ''}
-        <button type="button" class="ap-tool-chip ${peekRec(q)?.manual ? 'active' : ''}" data-action="manual">${peekRec(q)?.manual ? '✓ في المراجعة' : '+ للمراجعة'}</button>
+        <button type="button" class="ap-tool-chip ${peekRec(q)?.manual ? 'active' : ''}" data-action="manual">${peekRec(q)?.manual ? '✓ مضاف لـ«راجع يا موكوس»' : 'ضيفه لـ«راجع يا موكوس»'}</button>
       </div>` : ''}
       ${u.evidence && allow && evSrc ? `<div class="ap-evidence-box"><img src="${esc(evSrc)}" alt="لقطة المصدر" loading="lazy" ${zoomAttrs(evSrc, 'لقطة السؤال ' + q.question_id)}></div>` : ''}
       ${u.related && allow && q.related?.length ? `<div class="ap-evidence-box">${q.related.map((r) => { const o = byQid.get(r.id); return `<div style="margin-bottom:8px"><strong>${esc(r.rule)}</strong> (${Math.round(r.score * 100)}%) — ${esc(o?.text || r.id)} <button type="button" class="ap-link-btn" data-action="compare" data-target="${esc(o?.id)}">قارن السؤالين جنب بعض</button></div>`; }).join('')}</div>` : ''}
@@ -718,7 +718,7 @@
     state.lastPosition = { focusId, page, reviewing };
 
     const activeSecObj = sections.find((s) => String(s.n) === state.browse.section);
-    $('#stage-title').textContent = exam() ? 'الاختبار التجريبي' : reviewing ? 'المراجعة الذكية' : activeSecObj ? activeSecObj.name : 'كل الأقسام';
+    $('#stage-title').textContent = exam() ? 'الاختبار التجريبي' : reviewing ? 'راجع يا موكوس — نثبّت اللي فاتك' : activeSecObj ? activeSecObj.name : 'كل الأقسام';
     $('#stage-count').textContent = `${list.length} سؤال`;
     const hasFilters = !!(query || kind !== 'all' || state.browse.section || state.browse.topic || state.browse.availability);
     $('#reset-filters-btn').hidden = !hasFilters;
@@ -726,7 +726,7 @@
     const revBanner = $('#review-banner');
     revBanner.hidden = !reviewing || exam();
     if (!revBanner.hidden) {
-      revBanner.innerHTML = `<div><strong>المراجعة الذكية:</strong> ${Q.filter(due).length} سؤال مستحق الآن</div><button type="button" class="ap-secondary-btn" id="toggle-rev-topics">${reviewTopics ? 'المستحقة فقط' : '+ الأسئلة الشبيهة'}</button>`;
+      revBanner.innerHTML = `<div><strong>راجع يا موكوس:</strong> ${Q.filter(due).length} سؤال مستحق الآن</div><button type="button" class="ap-secondary-btn" id="toggle-rev-topics">${reviewTopics ? 'المستحقة فقط' : '+ الأسئلة الشبيهة'}</button>`;
     }
 
     const exBanner = $('#exam-banner');
@@ -1193,7 +1193,7 @@
     state.treeChosen = [...set]; renderTreeModal();
   };
   $('#tree-apply').onclick = () => { state.chosen = [...state.treeChosen]; reviewing = false; page = 0; treeDlg.close(); render(); save(); };
-  $('#tree-review-add').onclick = () => { for (const id of state.treeChosen) rec(id).manual = true; treeDlg.close(); render(); save(); toast('تمت الإضافة للمراجعة ✓'); };
+  $('#tree-review-add').onclick = () => { for (const id of state.treeChosen) rec(id).manual = true; treeDlg.close(); render(); save(); toast('تمت الإضافة لـ«راجع يا موكوس» ✓'); };
 
   const scDlg = $('#shortcuts-dialog');
   $('#shortcuts-btn').onclick = () => scDlg.showModal();
