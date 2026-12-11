@@ -142,8 +142,29 @@
     if(src){const alt=`الاختيار المصوّر ${i+1}`;return `<span class="visual-choice zoomable" data-shortcut="Z" ${zoomAttrs(src,alt)}><img src="${esc(src)}" alt="${alt}" loading="lazy"></span>`;}
     return mark(q,q.options[i],force);
   }
+  const VIDEO_PRESETS=[{w:48,label:'صغير'},{w:62,label:'متوسط'},{w:84,label:'كبير'},{w:100,label:'كامل'}];
+  const normVideoWidth=w=>{const n=Number(w);if(!Number.isFinite(n)||n<=0)return 62;if(n<=55)return 48;if(n<=74)return 62;if(n<=92)return 84;return 100;};
+  const curVideoWidth=()=>normVideoWidth(state.videoWidth);
+  const curVideoSpeed=()=>{const s=Number(state.videoSpeed);return [1,0.75,0.5].includes(s)?s:1;};
+  const ICON_PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>';
+  const ICON_PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>';
+  const ICON_BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>';
+  const ICON_FWD='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg>';
+  const ICON_RESTART='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg>';
+  const ICON_FRAME='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="10.5" r="1.5" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 15l-4.5-4.5L7 19"/></svg>';
+  function syncPlayBtn(v){
+    const btn=v?.closest('.video-media')?.querySelector('[data-action="vid-play"]');
+    if(!btn)return;
+    const playing=!v.paused&&!v.ended;
+    btn.innerHTML=(playing?ICON_PAUSE+'<span>إيقاف</span>':ICON_PLAY+'<span>تشغيل</span>');
+    btn.classList.toggle('is-playing',playing);
+    btn.setAttribute('aria-pressed',String(playing));
+  }
   function media(q){
-    if(q.video&&q.local_video)return `<div class="media video-media"><div class="video-size"><label>حجم الفيديو <input type="range" class="video-size-range" min="35" max="100" step="5" value="${Number(state.videoWidth)||65}" aria-label="حجم الفيديو"></label><output>${Number(state.videoWidth)||65}%</output><button type="button" class="quiet vid-btn" data-action="vid-restart" data-shortcut="V">إعادة ↺</button><button type="button" class="quiet vid-btn" data-action="vid-speed" data-shortcut="B">1x</button><button type="button" class="quiet vid-btn" data-action="vid-back" data-shortcut=",">−2ث</button><button type="button" class="quiet vid-btn" data-action="vid-fwd" data-shortcut=".">+2ث</button></div><video controls playsinline preload="none" ${sceneSource(q)?`poster="${esc(sceneSource(q))}"`:''} data-video="${esc(q.id)}" aria-label="فيديو السؤال ${esc(q.question_id)}"><source src="${esc(q.local_video)}" type="video/mp4"></video><div class="media-note">شوف الموقف كامل. تقدر تشغّله تاني وقت ما تحتاج.</div>${sceneSource(q)?`<details class="video-scene"><summary data-shortcut="Z">صورة نهاية المشهد — اضغط عليها للتكبير</summary><img src="${esc(sceneSource(q))}" alt="نهاية مشهد السؤال" loading="lazy" ${zoomAttrs(sceneSource(q),'نهاية مشهد السؤال '+q.question_id)}></details>`:''}</div>`;
+    if(q.video&&q.local_video){
+      const vw=curVideoWidth(),spd=curVideoSpeed();
+      return `<div class="media video-media"><div class="video-stage"><video controls playsinline preload="none" ${sceneSource(q)?`poster="${esc(sceneSource(q))}"`:''} data-video="${esc(q.id)}" aria-label="فيديو السؤال ${esc(q.question_id)}"><source src="${esc(q.local_video)}" type="video/mp4"></video></div><div class="video-dock" role="toolbar" aria-label="أدوات التحكم في الفيديو"><div class="vid-transport"><button type="button" class="vid-btn vid-play" data-action="vid-play" data-shortcut="Space" aria-pressed="false" aria-label="تشغيل أو إيقاف الفيديو">${ICON_PLAY}<span>تشغيل</span></button><div class="vid-group" role="group" aria-label="التنقل داخل الفيديو"><button type="button" class="vid-btn" data-action="vid-back" data-shortcut="," title="رجوع ثانيتين">${ICON_BACK}<span>2ث</span></button><button type="button" class="vid-btn" data-action="vid-restart" data-shortcut="V" title="إعادة من الأول">${ICON_RESTART}<span>إعادة</span></button><button type="button" class="vid-btn" data-action="vid-fwd" data-shortcut="." title="تقديم ثانيتين"><span>2ث</span>${ICON_FWD}</button></div><button type="button" class="vid-btn vid-speed ${spd<1?'is-slow':''}" data-action="vid-speed" data-shortcut="B" title="تغيير سرعة الفيديو">${spd}x</button></div><div class="vid-size-group" role="group" aria-label="حجم الفيديو">${VIDEO_PRESETS.map(p=>`<button type="button" class="vid-size-btn ${vw===p.w?'active':''}" data-action="vid-size" data-width="${p.w}" aria-pressed="${vw===p.w}">${p.label}</button>`).join('')}</div></div>${sceneSource(q)?`<details class="video-scene"><summary data-shortcut="Z">${ICON_FRAME}<span>صورة نهاية المشهد — اضغط للتكبير</span></summary><img src="${esc(sceneSource(q))}" alt="نهاية مشهد السؤال" loading="lazy" ${zoomAttrs(sceneSource(q),'نهاية مشهد السؤال '+q.question_id)}></details>`:''}</div>`;
+    }
     return sceneSource(q)?`<figure class="media" data-shortcut="Z"><img src="${esc(sceneSource(q))}" alt="صورة السؤال ${esc(q.question_id)}" loading="lazy" ${zoomAttrs(sceneSource(q),'صورة السؤال '+q.question_id)}><figcaption>${lesson(q).scene_origin==='published_reference'?'صورة مرجعية لنفس السؤال':'صورة السؤال الأصلية'} — اضغط عليها للتكبير</figcaption></figure>`:'';
   }
   function options(q,compare=false){
@@ -175,13 +196,14 @@
   function card(q){
     const u=rt(q),d=draft(q),a=showingAttempt(q),allow=!exam()||state.exam.finished;
     const wc=wrongCount(q),badgeErr=wc>=2?`<span class="history-badge hard-badge">غلطت فيه ${wc} مرات</span>`:peekRec(q)?.everWrong?'<span class="history-badge">غلطت فيه قبل كده</span>':'',badgeMaster=isMastered(q)?'<span class="mastered-badge">متقن ✓</span>':'';
+    const vw=curVideoWidth();
     return `<article class="question ${nativeSourceGaps(q).length?'has-open-source-gap ':''}${u.evidence&&allow?'has-evidence':''}" data-id="${esc(q.id)}" data-qid="${esc(q.question_id)}" id="q-${esc(q.id)}"><div class="question-head"><div class="breadcrumb">القسم ${q.section_order} · ${esc(q.section)} / ${esc(q.subsection)}</div><div class="question-meta"><span class="meta-start"><span class="pill">${q.numeric_answer!=null?'إجابة رقمية':hasImageChoices(q)?'اختيارات صور':q.video?'فيديو':'سؤال عادي'}</span><span>السؤال ${q.order}</span><bdi>${esc(q.question_id)}</bdi>${badgeErr}${badgeMaster}</span>${!exam()?`<label class="check"><input type="checkbox" class="select-reveal" ${state.revealSelected.includes(q.id)?'checked':''}>حدده لكشف الإجابة</label>`:''}</div><h3>${mark(q,q.text||q.neutral_title)}</h3>${nativeSourceMarker(q)}</div><div class="question-body"><div class="work-grid"><div class="solve-area">
     ${sourceRepairNote(q)}
     ${allow&&!q.gradeable?`<p class="source-warning">${esc(lesson(q).issues[0]||q.availability)}</p>`:''}
     ${!exam()&&(q.learning.key||q.learning.hint)?`<div class="support-buttons">${q.learning.key?'<button data-action="nudge" class="nudge" data-shortcut="G">محتاج زقة</button>':''}${q.learning.hint?'<button data-action="hint" data-shortcut="H">تاخد فكرة الأول</button>':''}</div>`:''}
     ${allow&&q.learning.key&&(u.hint===3||feedback(q))?`<div class="key-box"><strong>${hasTeaching(q)?'مغزى السؤال':'تذكير من المصدر'}</strong>${mark(q,q.learning.key)}</div>`:''}
     ${!exam()&&u.hint>0&&u.hint<3?`<div class="hint-box"><strong>${u.hint===1?'خد بالك من دي':'طرف الخيط'}</strong>${esc(u.hint===1?q.learning.hint:q.learning.recall||q.learning.hint)}<button data-action="hint" class="quiet" data-shortcut="H">${u.hint===1?'زقّة كمان':'وريني المغزى'}</button></div>`:''}
-    <div class="study-layout ${q.video?'with-video':''} ${Number(state.videoWidth)>=80?'video-large':''}" style="--video-width:${Number(state.videoWidth)||65}%">${media(q)}<div class="study-content">${(lesson(q).display_sub_prompt||q.sub_prompt)?`<p class="sub-prompt">${esc(lesson(q).display_sub_prompt||q.sub_prompt)}</p>`:''}${options(q)}
+    <div class="study-layout ${q.video?'with-video':''} ${vw>=75?'video-large':''}" style="--video-width:${vw}%;--video-max-width:${vw}%">${media(q)}<div class="study-content">${(lesson(q).display_sub_prompt||q.sub_prompt)?`<p class="sub-prompt">${esc(lesson(q).display_sub_prompt||q.sub_prompt)}</p>`:''}${options(q)}
     ${!q.gradeable?'<div class="unavailable">السؤال ده ظاهر في الشجرة، لكن بيانات الحل ناقصة. مش هنحسبه صح أو غلط من غير إجابة معتمدة.</div>':`<div class="grade-actions">${exam()?state.exam.finished?'':`<button data-action="exam-save" class="primary" data-shortcut="Enter">ثبّت إجابتي</button>${state.focus&&d.saved?'<button data-action="next-q" class="primary" data-shortcut="Enter / ←">السؤال التالي ←</button>':''}<span class="sub-count">${d.saved?'إجابتك اتثبتت؛ تقدر تعدّلها قبل الإنهاء.':''}</span>`:a?`${state.focus?'<button data-action="next-q" class="primary" data-shortcut="Enter / ←">السؤال التالي ←</button>':''}<button data-action="retry" data-shortcut="R">أجرّب تاني</button>`:'<button data-action="grade" class="primary" data-shortcut="Enter">شوف إجابتي</button>'}${!exam()?`<button data-action="reveal" data-shortcut="A">${revealed(q)?'اخفي الإجابات':'وريني الإجابات'}</button>`:''}</div>`}
     ${confidence(q)}${correction(q)}</div></div>
     ${allow?`<div class="question-tools">${screenshotSource(q)?`<button data-action="evidence" data-shortcut="S">${u.evidence?'اقفل لقطة المصدر':'لقطة السؤال الأصلية'}</button>`:''}${q.related.length?'<button data-action="related" data-shortcut="C">سؤال شبيه… إيه الفرق؟</button>':''}<button data-action="manual" data-shortcut="M" aria-pressed="${!!peekRec(q)?.manual}">${peekRec(q)?.manual?'✓ مضاف للمراجعة':'ضيفه لـ«راجع يا موكوس»'}</button></div>${related(q)}`:''}
@@ -273,7 +295,7 @@
     const visible=state.focus?list.filter(q=>q.id===focusId):list.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE);
     $('#shown-count').textContent=`${list.length} سؤال مختار من ${Q.length}`;$('#list-title').textContent=reviewing?'راجع يا موكوس — نثبّت اللي فاتك':'الأسئلة بترتيب أقسام الموقع';
     let previous='';$('#questions').innerHTML=visible.length?visible.map(q=>{const k=q.section+q.subsection;const h=k!==previous?`<div class="section-divider">${esc(q.section)} / ${esc(q.subsection)}</div>`:'';previous=k;return h+card(q);}).join(''):'<div class="empty">مفيش أسئلة مطابقة دلوقتي. افتح «كل الأقسام» وحدد اللي عايزه.</div>';
-    for(const v of document.querySelectorAll('#questions video[data-video]')){const t=positions.get(v.dataset.video);if(t)v.addEventListener('loadedmetadata',()=>{v.currentTime=t;},{once:true});}
+    for(const v of document.querySelectorAll('#questions video[data-video]')){v.playbackRate=curVideoSpeed();const t=positions.get(v.dataset.video);if(t)v.addEventListener('loadedmetadata',()=>{v.currentTime=t;},{once:true});}
     $('#focus-nav').hidden=!state.focus||!list.length;const i=list.findIndex(q=>q.id===focusId);$('#focus-count').textContent=`${i+1} / ${list.length}`;$('#previous').disabled=i<=0;$('#next').disabled=i>=list.length-1;
     $('#page-nav').hidden=state.focus||list.length<=PAGE_SIZE;$('#page-count').textContent=`صفحة ${page+1} من ${Math.ceil(list.length/PAGE_SIZE)}`;$('#previous-page').disabled=page===0;$('#next-page').disabled=(page+1)*PAGE_SIZE>=list.length;
     $('#review-panel').hidden=!reviewing;if(reviewing){const n=Q.filter(due).length;$('#review-panel').innerHTML=`<h3>تعالى نراجع بهدوء</h3><p>${n} سؤال محتاج مراجعة أو مستحق للتكرار. الغلطة القديمة تفضل بلون برتقالي في الشجرة حتى بعد ما تتقن السؤال.</p><button id="review-topics">${reviewTopics?'المراجعة بس':'ضيف المقارنات المعتمدة لنفس القاعدة'}</button><p class="sub-count">التكرار التدريجي بعد إجابة صح من غير مساعدة وثقة كاملة: 1، 3، 7، 14، ثم 30 يومًا. الأسئلة اللي ضفتها بإيدك تفضل لحد ما تشيلها.</p>`;}
@@ -302,10 +324,8 @@
       const oldVid=el.querySelector('video[data-video]');
       const t=oldVid?oldVid.currentTime:0,wasPlaying=oldVid?!oldVid.paused:false;
       el.outerHTML=card(q);
-      if(t){
-        const newVid=document.getElementById('q-'+q.id)?.querySelector('video[data-video]');
-        if(newVid)newVid.addEventListener('loadedmetadata',()=>{newVid.currentTime=t;if(wasPlaying)newVid.play().catch(()=>{});},{once:true});
-      }
+      const newVid=document.getElementById('q-'+q.id)?.querySelector('video[data-video]');
+      if(newVid){newVid.playbackRate=curVideoSpeed();if(t)newVid.addEventListener('loadedmetadata',()=>{newVid.currentTime=t;if(wasPlaying)newVid.play().catch(()=>{});},{once:true});}
     }
     renderStats();syncHistory();save();
   }
@@ -361,10 +381,12 @@
       return;
     }
     const b=e.target.closest('[data-action]');if(!b)return;const el=b.closest('.question');if(!el)return;const q=byId.get(el.dataset.id),u=rt(q),d=draft(q),action=b.dataset.action;
-    if(action==='vid-restart'){const v=el.querySelector('video[data-video]');if(v){v.currentTime=0;v.play().catch(()=>{});}return;}
-    if(action==='vid-speed'){const v=el.querySelector('video[data-video]');if(!v)return;const speeds=[1,0.75,0.5],cur=speeds.indexOf(v.playbackRate),next=speeds[(cur+1)%speeds.length];v.playbackRate=next;b.textContent=next+'x';toast('سرعة الفيديو: '+next+'x');return;}
+    if(action==='vid-play'){const v=el.querySelector('video[data-video]');if(v){if(v.paused){v.playbackRate=curVideoSpeed();v.play().catch(()=>{});}else v.pause();}return;}
+    if(action==='vid-restart'){const v=el.querySelector('video[data-video]');if(v){v.currentTime=0;v.playbackRate=curVideoSpeed();v.play().catch(()=>{});}return;}
+    if(action==='vid-speed'){const speeds=[1,0.75,0.5],cur=speeds.indexOf(curVideoSpeed()),next=speeds[(cur+1)%speeds.length];state.videoSpeed=next;for(const v of document.querySelectorAll('video[data-video]'))v.playbackRate=next;for(const sb of document.querySelectorAll('[data-action="vid-speed"]')){sb.textContent=next+'x';sb.classList.toggle('is-slow',next<1);}save();toast('سرعة الفيديو: '+next+'x');return;}
     if(action==='vid-back'){const v=el.querySelector('video[data-video]');if(v)v.currentTime=Math.max(0,(v.currentTime||0)-2);return;}
     if(action==='vid-fwd'){const v=el.querySelector('video[data-video]');if(v)v.currentTime=Math.min(v.duration||999,(v.currentTime||0)+2);return;}
+    if(action==='vid-size'){const width=normVideoWidth(b.dataset.width);state.videoWidth=width;for(const layout of document.querySelectorAll('.study-layout.with-video')){layout.style.setProperty('--video-width',width+'%');layout.style.setProperty('--video-max-width',width+'%');layout.classList.toggle('video-large',width>=75);}for(const sb of document.querySelectorAll('.vid-size-btn')){const act=Number(sb.dataset.width)===width;sb.classList.toggle('active',act);sb.setAttribute('aria-pressed',String(act));}save();return;}
     if(action==='grade'){if(!answered(q,d)){toast('اختار إجابتك الأول أو اكتب الرقم.');return;}recordAttempt(q,d,u.assisted||revealed(q));u.hint=0;replaceCard(q);return;}
     if(action==='next-q'){navigate(1);return;}
     if(action==='retry'){u.draft={selected:[],numeric:'',unsure:[]};u.hide=true;u.reveal=false;u.hint=0;u.evidence=false;u.related=false;u.assisted=false;rec(q).hideAnswers=true;rec(q).lastDisplayHidden=true;retrying.add(q.id);replaceCard(q);return;}
@@ -378,13 +400,14 @@
     if(action==='compare'){const other=byId.get(b.dataset.target),rule=q.related.find(r=>r.id===other?.question_id);if(!rule||rule.score<.6)return;comparison={a:q.id,b:other.id,rule};comparisonAnswers=false;u.assisted=true;rt(other).assisted=true;renderComparison();$('#comparison').scrollIntoView({behavior:'smooth',block:'start'});save();return;}
     replaceCard(q);
   });
-  document.addEventListener('input',e=>{
-    if(!e.target.matches('.video-size-range'))return;
-    const width=Number(e.target.value);state.videoWidth=width;
-    for(const layout of document.querySelectorAll('.study-layout.with-video')){layout.style.setProperty('--video-width',width+'%');layout.classList.toggle('video-large',width>=80);}
-    for(const slider of document.querySelectorAll('.video-size-range')){slider.value=width;slider.closest('.video-size').querySelector('output').textContent=width+'%';}
-    save();
-  });
+  for(const ev of ['play','pause','ended']){
+    document.addEventListener(ev,e=>{
+      const v=e.target;
+      if(!v?.matches?.('video[data-video]'))return;
+      if(ev==='play')v.playbackRate=curVideoSpeed();
+      syncPlayBtn(v);
+    },true);
+  }
   document.addEventListener('change',e=>{
     const el=e.target;if(el.matches('[data-tree-question],[data-tree-sub],[data-tree-section],#tree-all')){
       let affected=el.id==='tree-all'?Q:el.dataset.treeQuestion?[byId.get(el.dataset.treeQuestion)]:el.dataset.treeSub?Q.filter(q=>q.topic_id===el.dataset.treeSub):Q.filter(q=>q.section_order===Number(el.dataset.treeSection));const ids=new Set(state.treeChosen);for(const q of affected)if(el.checked)ids.add(q.id);else ids.delete(q.id);state.treeChosen=[...ids];syncTree();save();return;
