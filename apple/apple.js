@@ -10,9 +10,25 @@
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
     );
 
-  // Theme bootstrap
+  // Theme & Accent bootstrap
   try {
     if (localStorage.getItem('gd-theme') === 'dark') document.body.classList.add('dark');
+  } catch {}
+  function applyAccent(themeName, customHex) {
+    const t = ['teal', 'blue', 'indigo', 'emerald', 'amber', 'rose', 'custom'].includes(themeName) ? themeName : 'blue';
+    document.documentElement.dataset.accent = t;
+    if (customHex && /^#[0-9a-f]{6}$/i.test(customHex)) {
+      document.documentElement.style.setProperty('--custom-accent', customHex);
+      if ($('#custom-accent-input')) $('#custom-accent-input').value = customHex;
+      const customEl = $('.ap-swatch-custom');
+      if (customEl) customEl.style.setProperty('--swatch-color', customHex);
+    }
+    for (const sw of document.querySelectorAll('.ap-swatch[data-accent-pick]')) {
+      sw.classList.toggle('active', sw.dataset.accentPick === t);
+    }
+  }
+  try {
+    applyAccent(localStorage.getItem('gd-accent-theme') || 'blue', localStorage.getItem('gd-accent-custom') || '#087e75');
   } catch {}
 
   // Wait briefly if deferred data scripts are still initializing
@@ -211,6 +227,8 @@
     exam: { answers: {}, scope: [], finished: false },
     videoWidth: 62,
     videoSpeed: 1,
+    accentTheme: (()=>{try{return localStorage.getItem('gd-accent-theme')||'blue';}catch{return 'blue';}})(),
+    accentCustom: (()=>{try{return localStorage.getItem('gd-accent-custom')||'#087e75';}catch{return '#087e75';}})(),
   });
   const blankRecord = () => ({ attempts: [], confidences: {}, note: '', manual: false, streak: 0, due: 0, everWrong: false });
 
@@ -263,6 +281,7 @@
 
   let state = !guestMode && initialServerProgress?.version === 3 ? migrate(initialServerProgress) : fresh();
   if (state.theme === 'dark') document.body.classList.add('dark');
+  applyAccent(state.accentTheme, state.accentCustom);
 
   let query = '';
   let kind = 'all';
@@ -274,6 +293,9 @@
   let comparison = null;
   let comparisonAnswers = false;
   let lastSavedJson = '';
+  let examTimerId = null;
+  let activeQid = null;
+  let lastOptionPos = null;
   let toastTimer = null;
   const PAGE_SIZE = 20;
   const shuffleSeed = Math.floor(Math.random() * 1e9);
@@ -408,6 +430,9 @@
           (b.availability === 'unanswered' && !latest(q)) ||
           (b.availability === 'unsure' && hasUnsure(q)) ||
           (b.availability === 'hard' && wrongCount(q) >= 2) ||
+          (b.availability === 'ready' && q.gradeable) ||
+          (b.availability === 'review' && !q.gradeable) ||
+          (b.availability === 'teaching' && hasTeaching(q)) ||
           (b.availability === 'wrong' && !!peekRec(q)?.everWrong)) &&
         matches(`${q.text} ${q.question_id} ${q.section} ${q.subsection} ${exam() ? '' : q.summary}`, query) &&
         (kind === 'all' || (kind === 'video' && q.video) || (kind === 'plain' && !q.video) || (kind === 'images' && hasImageChoices(q)) || (kind === 'numeric' && q.numeric_answer != null))
@@ -528,6 +553,32 @@
     }).join('')}</div>`;
   }
 
+  const prose = (text) => esc(text).replace(/(?:\d+(?:[.,]\d+)?\s*[+×÷=−]\s*)+\d+(?:[.,]\d+)?/g, (f) => `<bdi dir="ltr">${f}</bdi>`);
+
+  function nativeSourceMarker(q) {
+    const gaps = lesson(q).source_resolution?.original_capture_gaps || [];
+    if (!gaps.length) return '';
+    const cat = lesson(q).source_resolution?.category;
+    const labels = {
+      wording_discrepancy: 'الصياغة العربية الرسمية المصحّحة لسه مش متاحة؛ الظاهر للمذاكرة توضيح مستقل.',
+      numeric_mapping_and_capture_evidence: 'الإجابة متاحة للمذاكرة؛ الناقص لقطة التصحيح الأصلية.',
+      missing_or_misbound_media: 'الناقص لقطة أصلية مطابقة للموقف أو للتصحيح الرمادي.',
+      incomplete_image_choices: 'الناقص صورة أو ترتيب الاختيار الأصلي والتصحيح الرمادي.',
+      no_official_gray_correction: 'الناقص لقطة التصحيح الرمادي الرسمية.',
+    };
+    return `<details class="ap-source-gap"><summary>«دليل المصدر ناقص»</summary><p>${esc(labels[cat] || 'في جزء من الدليل الأصلي لسه ناقص.')}</p></details>`;
+  }
+
+  function sourceRepairNote(q) {
+    const r = lesson(q).source_resolution;
+    if (!r) return '';
+    const orig = DATA.questions.find((x) => x.id === q.id);
+    const ch = r.study_overrides || {};
+    const wording = Object.hasOwn(ch, 'text') || Object.hasOwn(ch, 'options');
+    const title = r.status === 'ready_with_labeled_reference_choices' ? 'صور اختيارات مرجعية مكتملة' : wording ? 'صياغة موضّحة للمذاكرة' : r.status === 'ready_with_labeled_reference_media' ? 'صورة مرجعية لنفس السؤال' : 'ملاحظة مراجعة المصدر';
+    return `<details class="ap-source-note"><summary>${title}</summary><p>${esc(r.notice)}</p>${wording && orig ? `<p><strong>النص الأصلي:</strong> ${esc(orig.text)}</p>` : ''}${r.sources?.length ? `<p>${r.sources.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">مرجع ${i + 1}</a>`).join(' · ')}</p>` : ''}</details>`;
+  }
+
   function renderCard(q) {
     const u = rt(q), d = draft(q), a = showingAttempt(q), allow = !exam() || state.exam.finished;
     const wc = wrongCount(q), vw = curVideoWidth();
@@ -548,12 +599,15 @@
         }
       }
       feedbackHtml = `<div class="ap-feedback ${a && !a.correct ? 'is-wrong' : ''}">
-        <strong>${a ? (a.correct ? '✓ إجابة صحيحة' : 'تحتاج مراجعة') : 'الإجابات ظاهرة للمراجعة'}</strong>
+        <strong>${a ? (a.correct ? '✓ إجابة صحيحة' : 'خلّينا نفهم اللي فاتك') : 'الإجابات ظاهرة للمراجعة'}</strong>
+        ${a?.assisted ? '<p style="margin:4px 0 0;font-size:.82rem">دي محاولة بمساعدة؛ جرّبها تاني من غير كشف الحل عشان تثبّت الفكرة.</p>' : ''}
+        ${!a ? '<p style="margin:4px 0 0;font-size:.82rem">كشف الحل مش بيتحسب إجابة صح منك.</p>' : ''}
         ${reasons.length ? `<ul>${reasons.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       </div>
-      ${q.learning?.explanation ? `<div class="ap-explanation"><h4>الفكرة ببساطة</h4><p>${esc(q.learning.explanation)}</p>${q.learning.law ? `<a href="https://www.gesetze-im-internet.de/stvo_2013/${esc(q.learning.law)}" target="_blank" rel="noopener">مرجع StVO</a>` : ''}</div>` : ''}`;
+      ${q.learning?.explanation ? `<div class="ap-explanation"><h4>الفكرة ببساطة</h4><p>${prose(q.learning.explanation)}</p>${q.learning.logic ? `<p class="ap-logic-line">${prose(q.learning.logic)}</p>` : ''}${q.learning.law ? `<a href="https://www.gesetze-im-internet.de/stvo_2013/${esc(q.learning.law)}" target="_blank" rel="noopener">مرجع القاعدة — StVO</a>` : ''}</div>` : ''}`;
     }
 
+    const unsureCount = a ? Object.values(peekRec(q)?.confidences || {}).filter((v) => v && v !== 'sure').length : 0;
     const evSrc = screenshotSource(q);
     return `<article class="ap-card ${u.evidence && allow ? 'has-evidence' : ''}" data-id="${esc(q.id)}" id="q-${esc(q.id)}">
       <div class="ap-card-head">
@@ -562,11 +616,14 @@
           <span class="ap-pill">${q.numeric_answer != null ? 'رقمي' : hasImageChoices(q) ? 'صور' : q.video ? 'فيديو' : 'نصي'}</span>
           <span class="ap-pill is-code">${esc(q.question_id)}</span>
           ${statusPill}
+          ${!exam() ? `<label class="ap-select-reveal"><input type="checkbox" class="select-reveal" ${state.revealSelected.includes(q.id) ? 'checked' : ''}> حدده لكشف الإجابة</label>` : ''}
         </div>
       </div>
       <h2 class="ap-q-title">${mark(q, q.text || q.neutral_title)}</h2>
+      ${nativeSourceMarker(q)}
+      ${sourceRepairNote(q)}
       ${allow && q.learning?.key && (u.hint === 3 || feedback(q)) ? `<div class="ap-key-inset"><strong>${hasTeaching(q) ? 'المغزى: ' : 'تذكير: '}</strong>${mark(q, q.learning.key)}</div>` : ''}
-      ${!exam() && u.hint > 0 && u.hint < 3 ? `<div class="ap-key-inset"><strong>تلميح: </strong>${esc(u.hint === 1 ? q.learning.hint : q.learning.recall || q.learning.hint)}</div>` : ''}
+      ${!exam() && u.hint > 0 && u.hint < 3 ? `<div class="ap-key-inset"><strong>${u.hint === 1 ? 'خد بالك من دي: ' : 'طرف الخيط: '}</strong>${esc(u.hint === 1 ? q.learning.hint : q.learning.recall || q.learning.hint)} <button type="button" class="ap-link-btn" data-action="hint">${u.hint === 1 ? 'زقّة كمان' : 'وريني المغزى'}</button></div>` : ''}
       <div class="ap-study-grid ${q.video ? 'with-video' : ''} ${vw >= 75 ? 'video-large' : ''}" style="--video-width:${vw}%;--video-max-width:${vw}%">
         ${renderMedia(q)}
         <div>
@@ -574,20 +631,22 @@
           ${renderOptions(q)}
           <div class="ap-actions">
             ${!q.gradeable ? '<span class="ap-pill is-warn">بيانات الحل غير مكتملة</span>' : exam() ? (state.exam.finished ? '' : `<button type="button" class="ap-primary-btn" data-action="exam-save">${d.saved ? 'تم التثبيت ✓' : 'تثبيت الإجابة'}</button>`) : a ? `<button type="button" class="ap-primary-btn" data-action="next-q">السؤال التالي ←</button><button type="button" class="ap-secondary-btn" data-action="retry">جرّب تاني</button>` : '<button type="button" class="ap-primary-btn" data-action="grade">تحقق من إجابتي</button>'}
-            ${!exam() && q.learning?.hint ? '<button type="button" class="ap-secondary-btn" data-action="hint">تلميح</button>' : ''}
+            ${!exam() && q.learning?.key ? '<button type="button" class="ap-nudge-btn" data-action="nudge">محتاج زقة</button>' : ''}
+            ${!exam() && q.learning?.hint ? '<button type="button" class="ap-secondary-btn" data-action="hint">تاخد فكرة الأول</button>' : ''}
             ${!exam() ? `<button type="button" class="ap-secondary-btn" data-action="reveal">${revealed(q) ? 'إخفاء الحل' : 'كشف الحل'}</button>` : ''}
           </div>
+          ${unsureCount ? `<p class="ap-key-inset" style="margin-top:10px">معلّم «مش متأكد؟» على ${unsureCount} اختيار — السؤال ده هيفضل في المراجعة لحد ما تثبّته.</p>` : ''}
           ${feedbackHtml}
           ${a ? `<details class="ap-note-box"><summary>ملاحظة شخصية</summary><textarea class="confidence-note" placeholder="اكتب ملاحظتك هنا…">${esc(peekRec(q)?.note || '')}</textarea></details>` : ''}
         </div>
       </div>
       ${allow ? `<div class="ap-tools-row">
         ${evSrc ? `<button type="button" class="ap-tool-chip ${u.evidence ? 'active' : ''}" data-action="evidence">${u.evidence ? 'إغلاق لقطة المصدر' : 'لقطة المصدر'}</button>` : ''}
-        ${q.related?.length ? '<button type="button" class="ap-tool-chip" data-action="related">سؤال شبيه</button>' : ''}
+        ${q.related?.length ? '<button type="button" class="ap-tool-chip" data-action="related">سؤال شبيه… إيه الفرق؟</button>' : ''}
         <button type="button" class="ap-tool-chip ${peekRec(q)?.manual ? 'active' : ''}" data-action="manual">${peekRec(q)?.manual ? '✓ في المراجعة' : '+ للمراجعة'}</button>
       </div>` : ''}
       ${u.evidence && allow && evSrc ? `<div class="ap-evidence-box"><img src="${esc(evSrc)}" alt="لقطة المصدر" loading="lazy" ${zoomAttrs(evSrc, 'لقطة السؤال ' + q.question_id)}></div>` : ''}
-      ${u.related && allow && q.related?.length ? `<div class="ap-evidence-box">${q.related.map((r) => { const o = byQid.get(r.id); return `<div style="margin-bottom:8px"><strong>${esc(r.rule)}</strong> — ${esc(o?.text || r.id)} <button type="button" class="ap-link-btn" data-action="compare" data-target="${esc(o?.id)}">قارن</button></div>`; }).join('')}</div>` : ''}
+      ${u.related && allow && q.related?.length ? `<div class="ap-evidence-box">${q.related.map((r) => { const o = byQid.get(r.id); return `<div style="margin-bottom:8px"><strong>${esc(r.rule)}</strong> (${Math.round(r.score * 100)}%) — ${esc(o?.text || r.id)} <button type="button" class="ap-link-btn" data-action="compare" data-target="${esc(o?.id)}">قارن السؤالين جنب بعض</button></div>`; }).join('')}</div>` : ''}
     </article>`;
   }
 
@@ -677,15 +736,27 @@
       const savedCnt = state.exam.scope.filter((id) => state.exam.answers[id]?.saved).length;
       if (state.exam.finished) {
         const rightCnt = state.exam.scope.filter((id) => score(byId.get(id), state.exam.answers[id] || { selected: [], numeric: '' })).length;
-        exBanner.innerHTML = `<div><strong>النتيجة:</strong> ${rightCnt} / ${state.exam.scope.length} (${Math.round((rightCnt / Math.max(1, state.exam.scope.length)) * 100)}%)</div><button type="button" class="ap-primary-btn" id="new-exam-btn">اختبار جديد</button>`;
+        const bySec = new Map();
+        for (const id of state.exam.scope) {
+          const q = byId.get(id), ans = state.exam.answers[id] || { selected: [], numeric: '' };
+          if (!score(q, ans)) bySec.set(q.section, (bySec.get(q.section) || 0) + 1);
+        }
+        const breakdown = bySec.size ? `<ul class="ap-exam-breakdown">${[...bySec.entries()].sort((x, y) => y[1] - x[1]).map(([sec, c]) => `<li>${esc(sec)}: <strong>${c}</strong></li>`).join('')}</ul>` : '';
+        exBanner.innerHTML = `<div><strong>النتيجة:</strong> ${rightCnt} / ${state.exam.scope.length} (${Math.round((rightCnt / Math.max(1, state.exam.scope.length)) * 100)}%)${breakdown}</div><button type="button" class="ap-primary-btn" id="new-exam-btn">اختبار جديد</button>`;
       } else {
-        exBanner.innerHTML = `<div><strong>محاكاة الامتحان:</strong> ثبتّ ${savedCnt} من ${state.exam.scope.length}</div><button type="button" class="ap-primary-btn" id="finish-exam-btn">إنهاء وإظهار النتيجة</button>`;
+        exBanner.innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><strong>${state.exam.simulated ? 'محاكاة امتحان 30 سؤال:' : 'الاختبار التجريبي:'}</strong> <span>ثبتّ ${savedCnt} من ${state.exam.scope.length}</span><span id="ap-exam-timer" class="ap-exam-timer" hidden></span></div><button type="button" class="ap-primary-btn" id="finish-exam-btn">إنهاء وإظهار النتيجة</button>`;
       }
     }
+    syncExamTimer();
 
+    const positions = new Map([...document.querySelectorAll('video[data-video]')].map((v) => [v.dataset.video, v.currentTime]));
     const visible = state.focus ? list.filter((q) => q.id === focusId) : list.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
     $('#questions-host').innerHTML = visible.length ? visible.map(renderCard).join('') : '<div class="ap-empty">لا توجد أسئلة مطابقة للفلاتر الحالية.</div>';
-    for (const v of document.querySelectorAll('video[data-video]')) v.playbackRate = curVideoSpeed();
+    for (const v of document.querySelectorAll('video[data-video]')) {
+      v.playbackRate = curVideoSpeed();
+      const t = positions.get(v.dataset.video);
+      if (t) v.addEventListener('loadedmetadata', () => { v.currentTime = t; }, { once: true });
+    }
 
     const stepper = $('#stepper-nav');
     if (!list.length) { stepper.hidden = true; }
@@ -706,9 +777,33 @@
     }
   }
 
+  function syncExamTimer() {
+    const el = $('#ap-exam-timer');
+    clearInterval(examTimerId); examTimerId = null;
+    if (!el || !exam() || !state.exam.simulated || state.exam.finished || !state.exam.startedAt) { if (el) el.hidden = true; return; }
+    const update = () => {
+      const rem = Math.max(0, (state.exam.durationSec || 2700) - Math.floor((Date.now() - state.exam.startedAt) / 1000));
+      const mm = String(Math.floor(rem / 60)).padStart(2, '0'), ss = String(rem % 60).padStart(2, '0');
+      el.hidden = false;
+      el.textContent = `${mm}:${ss}`;
+      if (rem === 0) { clearInterval(examTimerId); examTimerId = null; toast('انتهى وقت المحاكاة — يمكنك إنهاء الامتحان الآن.'); }
+    };
+    update();
+    examTimerId = setInterval(update, 1000);
+  }
+
   function replaceCard(q) {
     const el = document.getElementById('q-' + q.id);
-    if (el) el.outerHTML = renderCard(q);
+    if (el) {
+      const oldVid = el.querySelector('video[data-video]');
+      const t = oldVid ? oldVid.currentTime : 0, wasPlaying = oldVid ? !oldVid.paused : false;
+      el.outerHTML = renderCard(q);
+      const newVid = document.getElementById('q-' + q.id)?.querySelector('video[data-video]');
+      if (newVid) {
+        newVid.playbackRate = curVideoSpeed();
+        if (t) newVid.addEventListener('loadedmetadata', () => { newVid.currentTime = t; if (wasPlaying) newVid.play().catch(() => {}); }, { once: true });
+      }
+    }
     renderSidebar();
     save();
   }
@@ -811,10 +906,16 @@
     state.exam = { scope, answers: {}, finished: false };
     state.mode = 'exam'; reviewing = false; page = 0; render(); save();
   };
+  function pickRandom(arr, n) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); }
   $('#start-sim-exam').onclick = () => {
-    const pool = Q.filter((q) => q.gradeable).sort(() => Math.random() - 0.5).slice(0, 30).map((q) => q.id);
-    state.exam = { scope: pool, answers: {}, finished: false, simulated: true };
-    state.mode = 'exam'; reviewing = false; $('#prefs-popover').hidden = true; render(); save();
+    const g = Q.filter((q) => q.gradeable);
+    const basic = pickRandom(g.filter((q) => String(q.question_id).startsWith('1.')), 20);
+    const add = pickRandom(g.filter((q) => String(q.question_id).startsWith('2.')), 10);
+    const picked = [...basic, ...add].map((q) => q.id);
+    if (!picked.length) { toast('لا توجد أسئلة كافية للمحاكاة.'); return; }
+    state.exam = { scope: picked, answers: {}, finished: false, simulated: true, startedAt: Date.now(), durationSec: 45 * 60 };
+    state.mode = 'exam'; reviewing = false; comparison = null; page = 0; $('#prefs-popover').hidden = true; render(); save();
+    toast('بدأ امتحان محاكاة 30 سؤال (20 أساسي + 10 إضافي)');
   };
 
   $('#search-input').oninput = (e) => { query = e.target.value.trim(); $('#search-clear').hidden = !query; page = 0; render(); };
@@ -832,6 +933,27 @@
   $('#pref-shuffle-q').onchange = (e) => { state.shuffleQuestions = e.target.checked; render(); save(); };
   $('#pref-shuffle-o').onchange = (e) => { state.shuffleOptions = e.target.checked; render(); save(); };
   $('#pref-reveal').onchange = (e) => { state.defaultAnswers = e.target.value; render(); save(); };
+  $('#pref-extra-avail').onchange = (e) => { state.browse.availability = e.target.value; page = 0; render(); save(); };
+
+  // Footer Accent Color Palette
+  for (const sw of document.querySelectorAll('.ap-swatch[data-accent-pick]')) {
+    sw.addEventListener('click', () => {
+      const pick = sw.dataset.accentPick;
+      if (pick === 'custom') return;
+      state.accentTheme = pick;
+      try { localStorage.setItem('gd-accent-theme', pick); } catch {}
+      applyAccent(pick, state.accentCustom);
+      save();
+    });
+  }
+  $('#custom-accent-input')?.addEventListener('input', (e) => {
+    const hex = e.target.value;
+    state.accentTheme = 'custom';
+    state.accentCustom = hex;
+    try { localStorage.setItem('gd-accent-theme', 'custom'); localStorage.setItem('gd-accent-custom', hex); } catch {}
+    applyAccent('custom', hex);
+    save();
+  });
 
   function stepDelta(delta) {
     const list = filtered();
@@ -864,6 +986,14 @@
     if (ub) {
       const el = ub.closest('.ap-card'); if (!el) return;
       const q = byId.get(el.dataset.id), idx = Number(ub.dataset.unsureIndex), d = draft(q);
+      const graded = (!exam() && !!showingAttempt(q)) || (exam() && state.exam.finished);
+      if (graded) {
+        const r = rec(q), cur = r.confidences?.[idx] && r.confidences[idx] !== 'sure';
+        r.confidences = { ...(r.confidences || {}), [idx]: cur ? 'sure' : 'hesitant' };
+        updateSchedule(q);
+        replaceCard(q);
+        return;
+      }
       const on = d.unsure.includes(idx);
       d.unsure = on ? d.unsure.filter((x) => x !== idx) : [...d.unsure, idx];
       ub.classList.toggle('active', !on);
@@ -897,6 +1027,7 @@
     if (act === 'next-q') { stepDelta(1); return; }
     if (act === 'retry') { u.draft = { selected: [], numeric: '', unsure: [] }; u.hide = true; u.reveal = false; u.hint = 0; rec(q).lastDisplayHidden = true; retrying.add(q.id); replaceCard(q); return; }
     if (act === 'exam-save') { if (!answered(q, d)) { toast('أجب أولًا ثم ثبّت.'); return; } d.saved = true; replaceCard(q); return; }
+    if (act === 'nudge') { u.hint = u.hint === 3 ? 0 : 3; if (u.hint === 3) u.assisted = true; replaceCard(q); return; }
     if (act === 'hint') { u.hint = u.hint >= 3 ? 0 : u.hint + 1; u.assisted = true; replaceCard(q); return; }
     if (act === 'reveal') { u.reveal = !revealed(q); u.hide = !u.reveal; if (u.reveal) u.assisted = true; replaceCard(q); return; }
     if (act === 'evidence') { u.evidence = !u.evidence; replaceCard(q); return; }
@@ -904,13 +1035,24 @@
     if (act === 'manual') { rec(q).manual = !rec(q).manual; replaceCard(q); return; }
     if (act === 'compare') {
       const other = byId.get(b.dataset.target); if (!other) return;
-      const area = $('#comparison-area');
-      area.hidden = false;
-      area.innerHTML = `<div class="ap-sheet-head"><strong>مقارنة سؤالين</strong><button type="button" class="ap-icon-btn" id="close-cmp">✕</button></div><div class="ap-compare-grid"><div class="ap-compare-card"><small>${esc(q.question_id)}</small><h4>${esc(q.text)}</h4><p>${esc(q.learning?.key || '')}</p></div><div class="ap-compare-card"><small>${esc(other.question_id)}</small><h4>${esc(other.text)}</h4><p>${esc(other.learning?.key || '')}</p></div></div>`;
-      $('#close-cmp').onclick = () => { area.hidden = true; };
-      area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const rule = q.related?.find((r) => r.id === other.question_id);
+      comparison = { a: q.id, b: other.id, rule };
+      comparisonAnswers = false;
+      renderComparison();
+      $('#comparison-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   });
+
+  function renderComparison() {
+    const area = $('#comparison-area');
+    if (!comparison || (exam() && !state.exam.finished)) { area.hidden = true; area.innerHTML = ''; return; }
+    const a = byId.get(comparison.a), b = byId.get(comparison.b), r = comparison.rule || {};
+    const mini = (q) => `<div class="ap-compare-card"><small>${esc(q.subsection)} · ${esc(q.question_id)}</small><h3>${mark(q, q.text, comparisonAnswers)}</h3>${renderMedia(q)}<div class="ap-options">${q.options.map((_, i) => `<div class="ap-option ${comparisonAnswers && q.correct_option_indices.includes(i) ? 'correct' : ''}"><span class="ap-option-text">${renderChoice(q, i, comparisonAnswers)}</span></div>`).join('')}</div>${comparisonAnswers && q.learning?.key ? `<div class="ap-key-inset">${mark(q, q.learning.key, true)}</div>` : ''}${comparisonAnswers && q.learning?.explanation ? `<p style="font-size:.86rem;margin-top:8px">${prose(q.learning.explanation)}</p>` : ''}</div>`;
+    area.hidden = false;
+    area.innerHTML = `<div class="ap-sheet-head"><strong>السؤالين جنب بعض${r.rule ? ' — ' + esc(r.rule) : ''}</strong><button type="button" class="ap-icon-btn" id="close-cmp">✕</button></div>${r.common ? `<p style="font-size:.86rem;margin:4px 0"><strong>وجه الشبه:</strong> ${esc(r.common)}</p>` : ''}${r.difference ? `<p style="font-size:.86rem;margin:4px 0"><strong>إيه اللي بيغيّر الإجابة؟</strong> ${esc(r.difference)}</p>` : ''}<div style="margin:10px 0"><button type="button" class="ap-secondary-btn" id="toggle-cmp-ans">${comparisonAnswers ? 'إخفاء التصحيح' : 'إظهار تصحيح السؤالين'}</button></div><div class="ap-compare-grid">${mini(a)}${mini(b)}</div>`;
+    $('#close-cmp').onclick = () => { comparison = null; renderComparison(); };
+    $('#toggle-cmp-ans').onclick = () => { comparisonAnswers = !comparisonAnswers; renderComparison(); };
+  }
 
   document.addEventListener('change', (e) => {
     const card = e.target.closest('.ap-card'); if (!card) return;
@@ -920,6 +1062,10 @@
       d.selected = e.target.checked ? [...new Set([...d.selected, i])] : d.selected.filter((x) => x !== i);
       e.target.closest('.ap-option').classList.toggle('selected', e.target.checked);
       save();
+    } else if (e.target.matches('.select-reveal')) {
+      state.revealSelected = e.target.checked ? [...new Set([...state.revealSelected, q.id])] : state.revealSelected.filter((x) => x !== q.id);
+      if (e.target.checked && state.defaultAnswers === 'selected') rt(q).assisted = true;
+      replaceCard(q);
     }
   });
   document.addEventListener('input', (e) => {
@@ -1024,7 +1170,7 @@
     }
   };
 
-  // Tree picker
+  // Tree picker (complete 1,169 catalog)
   const treeDlg = $('#tree-dialog');
   function renderTreeModal() {
     const chosen = new Set(state.treeChosen);
@@ -1032,7 +1178,7 @@
     $('#tree-host').innerHTML = sections.map((s) => {
       const qs = s.subs.flatMap((x) => x.qs).filter((q) => !qNeed || fold(`${q.question_id} ${q.text} ${s.name}`).includes(qNeed));
       if (!qs.length) return '';
-      return `<details ${qNeed ? 'open' : ''}><summary><input type="checkbox" data-tree-sec="${s.n}" ${qs.every((q) => chosen.has(q.id)) ? 'checked' : ''}><span>${s.n}. ${esc(s.name)} (${qs.length})</span></summary>${qs.slice(0, 80).map((q) => `<label class="ap-tree-q"><input type="checkbox" data-tree-q="${esc(q.id)}" ${chosen.has(q.id) ? 'checked' : ''}><span>${esc(q.question_id)} — ${esc(q.neutral_title || q.text)}</span></label>`).join('')}</details>`;
+      return `<details ${qNeed ? 'open' : ''}><summary><input type="checkbox" data-tree-sec="${s.n}" ${qs.every((q) => chosen.has(q.id)) ? 'checked' : ''}><span>${s.n}. ${esc(s.name)} (${qs.length})</span></summary>${qs.map((q) => `<label class="ap-tree-q"><input type="checkbox" data-tree-q="${esc(q.id)}" ${chosen.has(q.id) ? 'checked' : ''}><span>${esc(q.question_id)} — ${esc(q.neutral_title || q.text)}${peekRec(q)?.everWrong ? ' <span class="ap-tree-wrong">• أخطأت فيه</span>' : ''}</span></label>`).join('')}</details>`;
     }).join('');
     $('#tree-status').textContent = `${state.treeChosen.length} سؤال محدد`;
   }
@@ -1054,15 +1200,88 @@
   $('#shortcuts-btn').onclick = () => scDlg.showModal();
   $('#sc-close').onclick = () => scDlg.close();
 
+  function activeCardEl() {
+    if (state.focus) return document.querySelector('#questions-host .ap-card');
+    if (activeQid) { const el = document.querySelector(`#questions-host .ap-card[data-id="${CSS.escape(activeQid)}"]`); if (el) return el; }
+    return document.querySelector('#questions-host .ap-card');
+  }
+
+  function jumpBy(pred, emptyMsg) {
+    const list = filtered(); if (!list.length) return;
+    const curId = state.focus ? focusId : activeCardEl()?.dataset.id;
+    const start = Math.max(0, list.findIndex((q) => q.id === curId));
+    let targetIdx = -1;
+    for (let s = 1; s <= list.length; s++) { const idx = (start + s) % list.length; if (pred(list[idx])) { targetIdx = idx; break; } }
+    if (targetIdx < 0) { toast(emptyMsg); return; }
+    const target = list[targetIdx];
+    if (state.focus) { focusId = target.id; render(); save(); }
+    else { page = Math.floor(targetIdx / PAGE_SIZE); render(); save(); activeQid = target.id; document.getElementById('q-' + target.id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  }
+
   document.addEventListener('keydown', (e) => {
-    if (e.target.matches('input,textarea,select') || document.querySelector('dialog[open]')) return;
-    if (e.code === 'Slash' && !e.shiftKey) { e.preventDefault(); $('#search-input').focus(); return; }
+    const imgDlg = $('#image-dialog');
+    if (imgDlg?.open) {
+      if (e.code === 'Equal' || e.code === 'NumpadAdd') { e.preventDefault(); $('#lb-in').click(); return; }
+      if (e.code === 'Minus' || e.code === 'NumpadSubtract') { e.preventDefault(); $('#lb-out').click(); return; }
+      if (e.code === 'Digit0' || e.code === 'Numpad0') { e.preventDefault(); setZoom(100); return; }
+      if (e.code === 'KeyZ') { e.preventDefault(); imgDlg.close(); return; }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.matches('input,textarea,select')) { if (e.key === 'Escape') e.target.blur(); return; }
+    if (e.code === 'Slash' && e.shiftKey) { e.preventDefault(); if (scDlg.open) scDlg.close(); else scDlg.showModal(); return; }
+    if (document.querySelector('dialog[open]')) return;
+
+    if (e.code === 'Slash') { e.preventDefault(); $('#search-input').focus(); $('#search-input').select(); return; }
     if (e.code === 'KeyD') { e.preventDefault(); $('#theme-toggle').click(); return; }
     if (e.code === 'KeyF') { e.preventDefault(); $('#view-toggle').click(); return; }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); stepDelta(1); return; }
-    if (e.key === 'ArrowRight') { e.preventDefault(); stepDelta(-1); return; }
-    if (e.code === 'Space') { const v = document.querySelector('video[data-video]'); if (v) { e.preventDefault(); if (v.paused) v.play().catch(() => {}); else v.pause(); } }
-    if (e.code === 'KeyZ') { const z = document.querySelector('[data-zoom]'); if (z) { e.preventDefault(); z.click(); } }
+    if (e.code === 'KeyW') { e.preventDefault(); (reviewing ? $('#mode-training') : $('#mode-review')).click(); return; }
+    if (e.code === 'KeyT') { e.preventDefault(); (exam() ? $('#mode-training') : $('#mode-exam')).click(); return; }
+    if (e.code === 'KeyL') { e.preventDefault(); state.highlights = !state.highlights; render(); save(); return; }
+    if (e.code === 'KeyX') { e.preventDefault(); $('#reset-filters-btn').click(); return; }
+    if (e.code === 'KeyQ') { e.preventDefault(); $('#tree-open').click(); return; }
+    if (e.key === 'Home') { e.preventDefault(); const list = filtered(); if (list.length) { focusId = list[0].id; page = 0; render(); save(); } return; }
+    if (e.key === 'End') { e.preventDefault(); const list = filtered(); if (list.length) { focusId = list.at(-1).id; page = Math.max(0, Math.ceil(list.length / PAGE_SIZE) - 1); render(); save(); } return; }
+    if (e.code === 'BracketRight') { e.preventDefault(); jumpBy((q) => (exam() ? !state.exam.answers[q.id]?.saved : !showingAttempt(q)), 'كل الأسئلة مجاوبة ✓'); return; }
+    if (e.code === 'BracketLeft') { e.preventDefault(); jumpBy((q) => due(q) || !!peekRec(q)?.everWrong, 'مفيش أسئلة للمراجعة هنا ✓'); return; }
+    if (e.key === 'ArrowLeft' || e.code === 'KeyN') { e.preventDefault(); stepDelta(1); return; }
+    if (e.key === 'ArrowRight' || e.code === 'KeyP') { e.preventDefault(); stepDelta(-1); return; }
+
+    const cardEl = activeCardEl();
+    if (!cardEl) return;
+    if (e.code === 'KeyJ' || e.code === 'KeyK') {
+      e.preventDefault();
+      const cards = [...document.querySelectorAll('#questions-host .ap-card')];
+      const idx = cards.findIndex((c) => c.dataset.id === activeQid);
+      const next = cards[Math.max(0, Math.min(cards.length - 1, (idx < 0 ? 0 : idx) + (e.code === 'KeyJ' ? 1 : -1)))];
+      if (next) { activeQid = next.dataset.id; for (const c of cards) c.classList.toggle('kb-active', c === next); next.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+      return;
+    }
+    if (e.code === 'Space') { const v = cardEl.querySelector('video[data-video]'); if (v) { e.preventDefault(); if (v.paused) v.play().catch(() => {}); else v.pause(); } return; }
+    if (e.code === 'KeyV') { cardEl.querySelector('[data-action="vid-restart"]')?.click(); return; }
+    if (e.code === 'KeyB') { cardEl.querySelector('[data-action="vid-speed"]')?.click(); return; }
+    if (e.code === 'Comma') { cardEl.querySelector('[data-action="vid-back"]')?.click(); return; }
+    if (e.code === 'Period') { cardEl.querySelector('[data-action="vid-fwd"]')?.click(); return; }
+    if (e.code === 'KeyZ') { const z = cardEl.querySelector('[data-zoom]'); if (z) { e.preventDefault(); z.click(); } return; }
+    if (e.code === 'KeyO') { const det = cardEl.querySelector('.ap-note-box'); if (det) { e.preventDefault(); det.open = true; det.querySelector('textarea')?.focus(); } return; }
+    if (e.code === 'KeyU') {
+      e.preventDefault();
+      const ubs = cardEl.querySelectorAll('[data-unsure-index]');
+      if (lastOptionPos != null && ubs[lastOptionPos]) ubs[lastOptionPos].click();
+      else ubs[0]?.click();
+      return;
+    }
+    const num = /^Digit([1-4])$/.exec(e.code) || /^Numpad([1-4])$/.exec(e.code);
+    if (num) {
+      const pos = Number(num[1]) - 1;
+      if (e.shiftKey) { e.preventDefault(); cardEl.querySelectorAll('[data-unsure-index]')[pos]?.click(); return; }
+      const chks = cardEl.querySelectorAll('.answer-check');
+      if (chks[pos] && !chks[pos].disabled) { e.preventDefault(); lastOptionPos = pos; chks[pos].click(); }
+      return;
+    }
+    if (e.key === 'Enter') { e.preventDefault(); cardEl.querySelector('[data-action="next-q"], [data-action="grade"], [data-action="exam-save"]')?.click(); return; }
+    const actMap = { KeyH: 'hint', KeyG: 'nudge', KeyA: 'reveal', KeyM: 'manual', KeyS: 'evidence', KeyC: 'related', KeyR: 'retry' };
+    if (actMap[e.code]) { const btn = cardEl.querySelector(`[data-action="${actMap[e.code]}"]`); if (btn) { e.preventDefault(); btn.click(); } }
   });
 
   document.addEventListener('visibilitychange', () => {
