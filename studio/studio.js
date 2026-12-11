@@ -1,4 +1,4 @@
-/* Apple-Inspired UI for «على مهلك» — shares s-v4 accounts, gd_progress, and question catalog */
+/* Modern Studio UI for «على مهلك» — shares s-v4 accounts, gd_progress, and question catalog */
 (async () => {
   'use strict';
 
@@ -1120,7 +1120,7 @@
   $('#acc-export').onclick = () => {
     const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...state }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'fahren-apple-progress.json'; a.click();
+    a.href = url; a.download = 'fahren-studio-progress.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   $('#acc-import').onclick = () => $('#acc-import-file').click();
