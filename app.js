@@ -135,11 +135,11 @@
   function matches(text,needle){const hay=fold(text);return fold(needle).trim().split(/\s+/).every(word=>hay.includes(word));}
   function prose(text){return esc(text).replace(/(?:\d+(?:[.,]\d+)?\s*[+×÷=−]\s*)+\d+(?:[.,]\d+)?/g,formula=>`<bdi dir="ltr">${formula}</bdi>`);}
   function zoomAttrs(src,alt,index){return `role="button" tabindex="0" data-zoom="${esc(src)}" data-alt="${esc(alt)}" ${index!=null?`data-region="${index}"`:''}`;}
-  function imageOption(q,i){const o=q.image_options[i];if(lesson(q).image_options_layout==='individual')return `<span class="visual-choice zoomable" ${zoomAttrs(o.src,o.alt)} aria-label="تكبير ${esc(o.alt)}"><img src="${esc(o.src)}" alt="${esc(o.alt)}" loading="lazy"></span>`;return `<span class="image-strip zoomable" ${zoomAttrs(o.src,o.alt,i)} aria-label="تكبير ${esc(o.alt)}"><img src="${esc(o.src)}" style="left:-${(2-i)*100}%" alt="${esc(o.alt)}" loading="lazy"></span>`;}
+  function imageOption(q,i){const o=q.image_options[i];if(lesson(q).image_options_layout==='individual')return `<span class="visual-choice zoomable" ${zoomAttrs(o.src,o.alt)} aria-label="تكبير ${esc(o.alt)}"><img src="${esc(o.src)}" alt="${esc(o.alt)}" loading="lazy"><span class="choice-zoom-pip" aria-hidden="true">${ICON_ZOOM}</span></span>`;return `<span class="image-strip zoomable" ${zoomAttrs(o.src,o.alt,i)} aria-label="تكبير ${esc(o.alt)}"><img src="${esc(o.src)}" style="left:-${(2-i)*100}%" alt="${esc(o.alt)}" loading="lazy"><span class="choice-zoom-pip" aria-hidden="true">${ICON_ZOOM}</span></span>`;}
   function choice(q,i,force=false){
     if(q.image_options)return `${imageOption(q,i)}<span class="image-option-desc">الصورة ${i+1}</span>`;
     const src=window.STUDY_VISUAL_OPTIONS?.[q.options[i]];
-    if(src){const alt=`الاختيار المصوّر ${i+1}`;return `<span class="visual-choice zoomable" data-shortcut="Z" ${zoomAttrs(src,alt)}><img src="${esc(src)}" alt="${alt}" loading="lazy"></span>`;}
+    if(src){const alt=`الاختيار المصوّر ${i+1}`;return `<span class="visual-choice zoomable" data-shortcut="Z" ${zoomAttrs(src,alt)}><img src="${esc(src)}" alt="${alt}" loading="lazy"><span class="choice-zoom-pip" aria-hidden="true">${ICON_ZOOM}</span></span>`;}
     return mark(q,q.options[i],force);
   }
   const VIDEO_PRESETS=[{w:48,label:'صغير'},{w:62,label:'متوسط'},{w:84,label:'كبير'},{w:100,label:'كامل'}];
@@ -152,6 +152,7 @@
   const ICON_FWD='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg>';
   const ICON_RESTART='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg>';
   const ICON_FRAME='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="10.5" r="1.5" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 15l-4.5-4.5L7 19"/></svg>';
+  const ICON_ZOOM='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 20l-3.5-3.5M11 8v6M8 11h6"/></svg>';
   function syncPlayBtn(v){
     const btn=v?.closest('.video-media')?.querySelector('[data-action="vid-play"]');
     if(!btn)return;
@@ -163,9 +164,10 @@
   function media(q){
     if(q.video&&q.local_video){
       const vw=curVideoWidth(),spd=curVideoSpeed();
-      return `<div class="media video-media"><div class="video-stage"><video controls playsinline preload="none" ${sceneSource(q)?`poster="${esc(sceneSource(q))}"`:''} data-video="${esc(q.id)}" aria-label="فيديو السؤال ${esc(q.question_id)}"><source src="${esc(q.local_video)}" type="video/mp4"></video></div><div class="video-dock" role="toolbar" aria-label="أدوات التحكم في الفيديو"><div class="vid-transport"><button type="button" class="vid-btn vid-play" data-action="vid-play" data-shortcut="Space" aria-pressed="false" aria-label="تشغيل أو إيقاف الفيديو">${ICON_PLAY}<span>تشغيل</span></button><div class="vid-group" role="group" aria-label="التنقل داخل الفيديو"><button type="button" class="vid-btn" data-action="vid-back" data-shortcut="," title="رجوع ثانيتين">${ICON_BACK}<span>2ث</span></button><button type="button" class="vid-btn" data-action="vid-restart" data-shortcut="V" title="إعادة من الأول">${ICON_RESTART}<span>إعادة</span></button><button type="button" class="vid-btn" data-action="vid-fwd" data-shortcut="." title="تقديم ثانيتين"><span>2ث</span>${ICON_FWD}</button></div><button type="button" class="vid-btn vid-speed ${spd<1?'is-slow':''}" data-action="vid-speed" data-shortcut="B" title="تغيير سرعة الفيديو">${spd}x</button></div><div class="vid-size-group" role="group" aria-label="حجم الفيديو">${VIDEO_PRESETS.map(p=>`<button type="button" class="vid-size-btn ${vw===p.w?'active':''}" data-action="vid-size" data-width="${p.w}" aria-pressed="${vw===p.w}">${p.label}</button>`).join('')}</div></div>${sceneSource(q)?`<details class="video-scene"><summary data-shortcut="Z">${ICON_FRAME}<span>صورة نهاية المشهد — اضغط للتكبير</span></summary><img src="${esc(sceneSource(q))}" alt="نهاية مشهد السؤال" loading="lazy" ${zoomAttrs(sceneSource(q),'نهاية مشهد السؤال '+q.question_id)}></details>`:''}</div>`;
+      return `<div class="media video-media"><div class="video-stage"><video controls playsinline preload="none" ${sceneSource(q)?`poster="${esc(sceneSource(q))}"`:''} data-video="${esc(q.id)}" aria-label="فيديو السؤال ${esc(q.question_id)}"><source src="${esc(q.local_video)}" type="video/mp4"></video></div><div class="video-dock" role="toolbar" aria-label="أدوات التحكم في الفيديو"><div class="vid-transport"><button type="button" class="vid-btn vid-play" data-action="vid-play" data-shortcut="Space" aria-pressed="false" aria-label="تشغيل أو إيقاف الفيديو">${ICON_PLAY}<span>تشغيل</span></button><div class="vid-group" role="group" aria-label="التنقل داخل الفيديو"><button type="button" class="vid-btn" data-action="vid-back" data-shortcut="," title="رجوع ثانيتين">${ICON_BACK}<span>2ث</span></button><button type="button" class="vid-btn" data-action="vid-restart" data-shortcut="V" title="إعادة من الأول">${ICON_RESTART}<span>إعادة</span></button><button type="button" class="vid-btn" data-action="vid-fwd" data-shortcut="." title="تقديم ثانيتين"><span>2ث</span>${ICON_FWD}</button></div><button type="button" class="vid-btn vid-speed ${spd<1?'is-slow':''}" data-action="vid-speed" data-shortcut="B" title="تغيير سرعة الفيديو">${spd}x</button></div><div class="vid-size-group" role="group" aria-label="حجم الفيديو">${VIDEO_PRESETS.map(p=>`<button type="button" class="vid-size-btn ${vw===p.w?'active':''}" data-action="vid-size" data-width="${p.w}" aria-pressed="${vw===p.w}">${p.label}</button>`).join('')}</div></div>${sceneSource(q)?`<details class="video-scene"><summary data-shortcut="Z">${ICON_FRAME}<span>صورة نهاية المشهد — اضغط للتكبير</span></summary><div class="photo-zoom-wrap zoomable" ${zoomAttrs(sceneSource(q),'نهاية مشهد السؤال '+q.question_id)}><img src="${esc(sceneSource(q))}" alt="نهاية مشهد السؤال" loading="lazy"><span class="photo-zoom-badge" aria-hidden="true">${ICON_ZOOM}<span>تكبير</span></span></div></details>`:''}</div>`;
     }
-    return sceneSource(q)?`<figure class="media" data-shortcut="Z"><img src="${esc(sceneSource(q))}" alt="صورة السؤال ${esc(q.question_id)}" loading="lazy" ${zoomAttrs(sceneSource(q),'صورة السؤال '+q.question_id)}><figcaption>${lesson(q).scene_origin==='published_reference'?'صورة مرجعية لنفس السؤال':'صورة السؤال الأصلية'} — اضغط عليها للتكبير</figcaption></figure>`:'';
+    const src=sceneSource(q);
+    return src?`<figure class="media photo-media" data-shortcut="Z"><div class="photo-stage zoomable" ${zoomAttrs(src,'صورة السؤال '+q.question_id)}><img src="${esc(src)}" alt="صورة السؤال ${esc(q.question_id)}" loading="lazy"><span class="photo-zoom-badge" aria-hidden="true">${ICON_ZOOM}<span>تكبير</span></span></div><figcaption class="photo-caption"><span>${lesson(q).scene_origin==='published_reference'?'صورة مرجعية لنفس السؤال':'صورة السؤال الأصلية'}</span><span class="photo-caption-hint">اضغط للتكبير</span></figcaption></figure>`:'';
   }
   function options(q,compare=false){
     const d=compare?{selected:[],numeric:'',unsure:[]}:draft(q),show=compare?comparisonAnswers:feedback(q),a=compare?null:exam()?state.exam.finished?{...d,correct:score(q,d)}:null:showingAttempt(q),locked=compare||(exam()?state.exam.finished:!!a);
@@ -207,7 +209,7 @@
     ${!q.gradeable?'<div class="unavailable">السؤال ده ظاهر في الشجرة، لكن بيانات الحل ناقصة. مش هنحسبه صح أو غلط من غير إجابة معتمدة.</div>':`<div class="grade-actions">${exam()?state.exam.finished?'':`<button data-action="exam-save" class="primary" data-shortcut="Enter">ثبّت إجابتي</button>${state.focus&&d.saved?'<button data-action="next-q" class="primary" data-shortcut="Enter / ←">السؤال التالي ←</button>':''}<span class="sub-count">${d.saved?'إجابتك اتثبتت؛ تقدر تعدّلها قبل الإنهاء.':''}</span>`:a?`${state.focus?'<button data-action="next-q" class="primary" data-shortcut="Enter / ←">السؤال التالي ←</button>':''}<button data-action="retry" data-shortcut="R">أجرّب تاني</button>`:'<button data-action="grade" class="primary" data-shortcut="Enter">شوف إجابتي</button>'}${!exam()?`<button data-action="reveal" data-shortcut="A">${revealed(q)?'اخفي الإجابات':'وريني الإجابات'}</button>`:''}</div>`}
     ${confidence(q)}${correction(q)}</div></div>
     ${allow?`<div class="question-tools">${screenshotSource(q)?`<button data-action="evidence" data-shortcut="S">${u.evidence?'اقفل لقطة المصدر':'لقطة السؤال الأصلية'}</button>`:''}${q.related.length?'<button data-action="related" data-shortcut="C">سؤال شبيه… إيه الفرق؟</button>':''}<button data-action="manual" data-shortcut="M" aria-pressed="${!!peekRec(q)?.manual}">${peekRec(q)?.manual?'✓ مضاف للمراجعة':'ضيفه لـ«راجع يا موكوس»'}</button></div>${related(q)}`:''}
-    </div>${u.evidence&&allow&&screenshotSource(q)?`<aside class="evidence"><div class="evidence-head"><strong>لقطة المصدر</strong><button data-action="evidence">إغلاق</button></div><img src="${esc(screenshotSource(q))}" alt="لقطة السؤال الأصلية" loading="lazy" ${zoomAttrs(screenshotSource(q),'لقطة السؤال '+q.question_id)}><p>اضغط عشان تكبّر. ${q.gradeable?(lesson(q).screenshot_correction_status==='not_shown'?'اللقطة بتعرّف السؤال والموقف، لكن التصحيح الرمادي مش ظاهر فيها؛ مطابقة التصحيح لسه مطلوبة.':'اللقطة ممكن تعرض اختيار المستخدم؛ التصحيح المعتمد موجود في الصفحة.'):'السؤال لسه قيد مطابقة المصدر؛ اللقطة دي للتعريف بالموقف ومش دليل على الحل.'}</p></aside>`:''}</div></div></article>`;
+    </div>${u.evidence&&allow&&screenshotSource(q)?`<aside class="evidence"><div class="evidence-head"><strong>لقطة المصدر</strong><button data-action="evidence">إغلاق</button></div><div class="photo-zoom-wrap zoomable" ${zoomAttrs(screenshotSource(q),'لقطة السؤال '+q.question_id)}><img src="${esc(screenshotSource(q))}" alt="لقطة السؤال الأصلية" loading="lazy"><span class="photo-zoom-badge" aria-hidden="true">${ICON_ZOOM}<span>تكبير اللقطة</span></span></div><p>اضغط على الصورة للتكبير. ${q.gradeable?(lesson(q).screenshot_correction_status==='not_shown'?'اللقطة بتعرّف السؤال والموقف، لكن التصحيح الرمادي مش ظاهر فيها؛ مطابقة التصحيح لسه مطلوبة.':'اللقطة ممكن تعرض اختيار المستخدم؛ التصحيح المعتمد موجود في الصفحة.'):'السؤال لسه قيد مطابقة المصدر؛ اللقطة دي للتعريف بالموقف ومش دليل على الحل.'}</p></aside>`:''}</div></div></article>`;
   }
   function renderComparison(){
     const host=$('#comparison');host.hidden=!comparison||exam()&&!state.exam.finished;if(host.hidden){host.innerHTML='';return;}
@@ -446,19 +448,50 @@
   $('#export').onclick=()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),...state},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='fahren-study-v4-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   $('#import').onclick=()=>$('#progress-file').click();$('#progress-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const incoming=JSON.parse(await file.text());if(![1,2,3].includes(incoming.version)||!incoming.records||Array.isArray(incoming.records))throw Error();const next=migrate(incoming);for(const [qid,r] of Object.entries(state.records)){const old=next.records[qid];if(!old)next.records[qid]=r;else{const seen=new Set(),attempts=[...old.attempts,...r.attempts].sort((a,b)=>a.at-b.at).filter(a=>{const key=JSON.stringify([a.at,a.selected,a.numeric,a.correct,a.assisted]);if(seen.has(key))return false;seen.add(key);return true;}).slice(-100);const wasWrong=old.everWrong||r.everWrong,manual=old.manual||r.manual;if((r.attempts.at(-1)?.at||0)>(old.attempts.at(-1)?.at||0))Object.assign(old,r);old.attempts=attempts;old.everWrong=!!wasWrong||attempts.some(a=>!a.correct);old.manual=!!manual;}}state=next;state.mode='training';runtime.clear();retrying.clear();for(const q of Q)if(peekRec(q)?.lastDisplayHidden)retrying.add(q.id);comparison=null;reviewing=false;render();save();toast('تقدمك اتجمع في V4؛ النسخ القديمة محفوظة.');}catch{toast('الملف مش نسخة تقدم صالحة. اختار ملف التقدم اللي صدّرته من V1 أو V2 أو V3 أو V4.');}e.target.value='';};
   $('#reset').onclick=()=>{if($('#reset').dataset.ready!=='yes'){$('#reset').dataset.ready='yes';$('#reset').textContent='اضغط تاني لتأكيد مسح التقدم';return;}state=fresh();runtime.clear();retrying.clear();reviewing=false;comparison=null;render();save();$('#reset').textContent='مسح التقدم';delete $('#reset').dataset.ready;toast('اتمسح التقدم الحالي.');};
-  let zoom={scale:1,base:0,region:null,src:'',alt:''};
-  function setZoom(percent){
-    const stage=$('#zoom-stage'),old=zoom.scale;zoom.scale=Math.max(1,Math.min(4,percent/100));const centerX=(stage.scrollLeft+stage.clientWidth/2)/old,centerY=(stage.scrollTop+stage.clientHeight/2)/old;
-    const el=$('#zoom-content').firstElementChild;if(el){el.style.width=zoom.base*zoom.scale+'px';if(zoom.region!=null)el.style.height=zoom.base*zoom.scale/1.72+'px';}
-    $('#zoom-range').value=String(zoom.scale*100);$('#zoom-value').textContent=Math.round(zoom.scale*100)+'%';$('#zoom-out').disabled=zoom.scale<=1;$('#zoom-in').disabled=zoom.scale>=4;
-    stage.scrollLeft=Math.max(0,centerX*zoom.scale-stage.clientWidth/2);stage.scrollTop=Math.max(0,centerY*zoom.scale-stage.clientHeight/2);
+  let zoom={scale:1,base:0,region:null,src:'',alt:'',natW:0,natH:0};
+  function computeZoomBase(){
+    const stage=$('#zoom-stage');
+    if(!stage)return;
+    const stageW=Math.max(280,stage.clientWidth-36);
+    const stageH=Math.max(240,stage.clientHeight-36);
+    const aspect=zoom.region!=null?1.72:(zoom.natW/Math.max(1,zoom.natH));
+    const maxNatural=zoom.region!=null?1400:Math.max(zoom.natW*2.6,1100);
+    zoom.base=Math.round(Math.min(stageW,stageH*aspect,maxNatural));
+  }
+  function setZoom(percent,anchor){
+    const stage=$('#zoom-stage'),old=zoom.scale;zoom.scale=Math.max(1,Math.min(4,percent/100));
+    const rect=stage.getBoundingClientRect();
+    const relX=anchor?anchor.x-rect.left:stage.clientWidth/2;
+    const relY=anchor?anchor.y-rect.top:stage.clientHeight/2;
+    const centerX=(stage.scrollLeft+relX)/old,centerY=(stage.scrollTop+relY)/old;
+    const el=$('#zoom-content').firstElementChild;if(el){el.style.width=Math.round(zoom.base*zoom.scale)+'px';if(zoom.region!=null)el.style.height=Math.round(zoom.base*zoom.scale/1.72)+'px';}
+    const pct=Math.round(zoom.scale*100);
+    $('#zoom-range').value=String(pct);$('#zoom-value').textContent=pct+'%';$('#zoom-out').disabled=zoom.scale<=1;$('#zoom-in').disabled=zoom.scale>=4;
+    stage.classList.toggle('is-zoomed',zoom.scale>1.02);
+    for(const pb of document.querySelectorAll('[data-zoom-preset]'))pb.classList.toggle('active',Math.abs(Number(pb.dataset.zoomPreset)-pct)<8);
+    stage.scrollLeft=Math.max(0,centerX*zoom.scale-relX);stage.scrollTop=Math.max(0,centerY*zoom.scale-relY);
   }
   function openZoom(src,alt,region){
-    zoom={scale:1,base:0,region:region==null?null:Number(region),src,alt};const content=$('#zoom-content');content.innerHTML=zoom.region==null?`<img src="${esc(src)}" alt="${esc(alt)}" draggable="false">`:`<div class="image-strip"><img src="${esc(src)}" style="left:-${(2-zoom.region)*100}%" alt="${esc(alt)}" draggable="false"></div>`;
-    $('#image-dialog').showModal();const image=content.querySelector('img');const fit=()=>{zoom.base=Math.min($('#zoom-stage').clientWidth-28,zoom.region==null?image.naturalWidth:600);setZoom(100);$('#zoom-stage').scrollTo(0,0);};if(image.complete&&image.naturalWidth)fit();else image.addEventListener('load',fit,{once:true});$('#zoom-caption').textContent=alt+' — كبّر بالشريط، واسحب الصورة عشان تتحرك جواها.';
+    zoom={scale:1,base:0,region:region==null?null:Number(region),src,alt,natW:0,natH:0};
+    const content=$('#zoom-content');
+    content.innerHTML=zoom.region==null?`<img src="${esc(src)}" alt="${esc(alt)}" draggable="false">`:`<div class="image-strip"><img src="${esc(src)}" style="left:-${(2-zoom.region)*100}%" alt="${esc(alt)}" draggable="false"></div>`;
+    if($('#zoom-title'))$('#zoom-title').textContent=alt;
+    $('#image-dialog').showModal();
+    const image=content.querySelector('img');
+    const fit=()=>{zoom.natW=image.naturalWidth||800;zoom.natH=image.naturalHeight||500;computeZoomBase();const startPct=(zoom.region==null&&zoom.base<720)?150:100;setZoom(startPct);$('#zoom-stage').scrollTo(0,0);};
+    if(image.complete&&image.naturalWidth)fit();else image.addEventListener('load',fit,{once:true});
+    $('#zoom-caption').textContent='اضغط على الصورة للتكبير السريع (2x) أو استخدم عجلة الماوس واسحب للتحريك.';
   }
   $('#zoom-in').onclick=()=>setZoom(zoom.scale*100+25);$('#zoom-out').onclick=()=>setZoom(zoom.scale*100-25);$('#zoom-range').oninput=e=>setZoom(Number(e.target.value));$('#zoom-fit').onclick=()=>{setZoom(100);$('#zoom-stage').scrollTo(0,0);};$('#close-image').onclick=()=>$('#image-dialog').close();
-  let drag=null;$('#zoom-stage').addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,left:$('#zoom-stage').scrollLeft,top:$('#zoom-stage').scrollTop};$('#zoom-stage').setPointerCapture(e.pointerId);$('#zoom-stage').classList.add('dragging');e.preventDefault();});$('#zoom-stage').addEventListener('pointermove',e=>{if(!drag)return;$('#zoom-stage').scrollLeft=drag.left-(e.clientX-drag.x);$('#zoom-stage').scrollTop=drag.top-(e.clientY-drag.y);});for(const event of ['pointerup','pointercancel'])$('#zoom-stage').addEventListener(event,()=>{drag=null;$('#zoom-stage').classList.remove('dragging');});
+  for(const pb of document.querySelectorAll('[data-zoom-preset]'))pb.addEventListener('click',()=>setZoom(Number(pb.dataset.zoomPreset)));
+  $('#image-dialog')?.addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close();});
+  window.addEventListener('resize',()=>{if($('#image-dialog')?.open&&zoom.natW){computeZoomBase();setZoom(zoom.scale*100);}});
+  let drag=null;
+  $('#zoom-stage').addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,left:$('#zoom-stage').scrollLeft,top:$('#zoom-stage').scrollTop,moved:false,inContent:!!e.target.closest('#zoom-content')};$('#zoom-stage').setPointerCapture(e.pointerId);$('#zoom-stage').classList.add('dragging');e.preventDefault();});
+  $('#zoom-stage').addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)>5||Math.abs(dy)>5)drag.moved=true;$('#zoom-stage').scrollLeft=drag.left-dx;$('#zoom-stage').scrollTop=drag.top-dy;});
+  $('#zoom-stage').addEventListener('pointerup',e=>{if(!drag)return;const wasClick=!drag.moved&&drag.inContent;drag=null;$('#zoom-stage').classList.remove('dragging');if(wasClick)setZoom(zoom.scale>1.2?100:200,{x:e.clientX,y:e.clientY});});
+  $('#zoom-stage').addEventListener('pointercancel',()=>{drag=null;$('#zoom-stage').classList.remove('dragging');});
+  $('#zoom-stage').addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom.scale*100+(e.deltaY<0?25:-25),{x:e.clientX,y:e.clientY});},{passive:false});
   let activeQid=null,lastOptionPos=null;
   function setActiveCard(el,scroll=false){
     if(!el)return;

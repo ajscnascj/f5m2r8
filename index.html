@@ -7,12 +7,12 @@
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
   <meta name="referrer" content="no-referrer">
   <title>على مهلك V5 — كل أسئلة رخصة القيادة</title>
-  <link rel="stylesheet" href="style.css?v=5.2">
+  <link rel="stylesheet" href="style.css?v=5.3">
   <script src="boot.js" defer></script>
   <script src="data.js" defer></script>
   <script src="content-status.js" defer></script>
   <script src="visual-options.js" defer></script>
-  <script src="app.js?v=5.2" defer></script>
+  <script src="app.js?v=5.3" defer></script>
 </head>
 <body>
   <section id="auth-gate" class="auth-gate" aria-label="تسجيل الدخول" hidden>
@@ -120,7 +120,7 @@
         <footer class="footer"><p>وضع تدريب مفتوح بدون حساب وبدون حفظ أو تتبّع للتقدّم.</p><p>الاختبار تدريب على اختيارك من الأسئلة، مش محاكاة لنظام نقاط الامتحان الرسمي.</p><button id="reset" class="quiet" hidden>مسح التقدم</button></footer>
       </main>
     </div>
-    <dialog id="image-dialog"><div class="zoom-toolbar"><button id="close-image" data-shortcut="Esc / Z" autofocus>إغلاق الصورة</button><button id="zoom-out" data-shortcut="-" aria-label="تصغير الصورة">−</button><label class="zoom-range-label"><span class="sr-only">درجة التكبير</span><input id="zoom-range" type="range" min="100" max="400" step="25" value="100"></label><output id="zoom-value">100%</output><button id="zoom-in" data-shortcut="+" aria-label="تكبير الصورة">+</button><button id="zoom-fit" data-shortcut="0">الحجم المناسب</button></div><div id="zoom-stage" class="zoom-stage"><div id="zoom-content"></div></div><p id="zoom-caption">كبّر بالشريط، واسحب الصورة عشان تتحرك جواها.</p></dialog>
+    <dialog id="image-dialog" class="lightbox-dialog"><div class="zoom-toolbar"><div class="zoom-toolbar-start"><button id="close-image" class="zoom-close-btn" data-shortcut="Esc / Z" autofocus>✕ إغلاق</button><span id="zoom-title" class="zoom-title"></span></div><div class="zoom-toolbar-controls"><div class="zoom-presets" role="group" aria-label="مستوى التكبير"><button type="button" class="zoom-preset active" data-zoom-preset="100" data-shortcut="0">ملء</button><button type="button" class="zoom-preset" data-zoom-preset="150">1.5x</button><button type="button" class="zoom-preset" data-zoom-preset="200">2x</button><button type="button" class="zoom-preset" data-zoom-preset="300">3x</button></div><div class="zoom-stepper"><button id="zoom-out" data-shortcut="-" aria-label="تصغير الصورة">−</button><label class="zoom-range-label"><span class="sr-only">درجة التكبير</span><input id="zoom-range" type="range" min="100" max="400" step="25" value="100"></label><output id="zoom-value">100%</output><button id="zoom-in" data-shortcut="+" aria-label="تكبير الصورة">+</button></div><button id="zoom-fit" class="sr-only">الحجم المناسب</button></div></div><div id="zoom-stage" class="zoom-stage"><div id="zoom-content"></div></div><p id="zoom-caption">اضغط على الصورة للتكبير السريع (2x) أو استخدم عجلة الماوس واسحب للتحريك.</p></dialog>
     <dialog id="onboarding-dialog" class="onboarding-dialog" aria-labelledby="ob-title">
       <div class="ob-head">
         <span id="ob-step-badge" class="ob-badge">1 / 3</span>
